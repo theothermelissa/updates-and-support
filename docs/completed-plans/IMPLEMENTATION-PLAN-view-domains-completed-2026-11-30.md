@@ -63,3 +63,7 @@ In a scratchpad server, as in `claude/lessons.md`, at 360px: paste a messy URL a
 - The page doesn't check that the domain reaches the site or that DNS is set up; it only says what to do.
 - No edit-in-place for a domain; remove and add.
 - Operator approval of domains, which self-serve signup would need (noted in the spec's stated limits). Because the operator scripts are gone, only a family's own admin can free a domain it claimed, or the operator with SQL.
+
+## Results
+
+Steps 1 to 5 are built; `npm run typecheck` and `npm test` pass (636 tests), also with `.env` moved aside. Each rule in the prove-it-can-fail list was removed in turn and its test failed, then the file was restored. One addition beyond the plan: a look change that finds no domain on the group (a removal landed since it read) answers 409 "This group has no domain."
