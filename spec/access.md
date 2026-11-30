@@ -11,7 +11,7 @@ A family has:
 - a **community question** and one or more **accepted answers**, unless the family is invite-only (see "Invite-only families")
 - its family members, supporters, groups, and updates
 
-The operator creates a family with a script, giving the display name, whether the family is invite-only, the question and accepted answers (for a family that isn't), and the name and email of each family member (at least one). The script prints the family's address. Whether a family is invite-only is chosen only when it's created and never changes.
+The operator creates a family with a script, giving the display name, whether the family is invite-only, the question and accepted answers (for a family that isn't), and the name and email of each family member (at least one). The script prints the family's address. A family is invite-only from the day it's created, or becomes so later when one of its admins makes it so (see "Making a family invite-only"). It never goes back.
 
 The operator can rename a family with another script, giving a new display name, a new slug, or both.
 - A new slug is words of lowercase letters and numbers joined by single hyphens, such as `for-sam`, and no other family may have it.
@@ -42,6 +42,22 @@ An invite-only family has no community question and no anonymous readers. Every 
 - **The People page** has no community question section and no count of devices without a verified email. Removing a supporter's confirmation doesn't mention changing the answer, because removal alone keeps them out.
 - **Audiences.** An invite-only family always chooses who sees each update, including before it has any groups (see [updates.md](updates.md#audience)).
 - **Notifications.** An admin's notification checkbox covers requests to join too, and reads "Email me about new updates and requests to join" (see "Requesting an invite" and "Admins").
+
+### Making a family invite-only
+
+An admin of a family that has a community question can make it invite-only, once and for good. A family that is already invite-only can't be made one again, and no family can go back to a question.
+
+**Where.** The People page's **Make this family invite-only** section, after the community question's. It says: "Readers will no longer be able to get in by answering the question. Only people you've added can sign in, by email. This can't be undone." and, as that section does for a change of answers, how many devices are signed in without a verified email: "N devices will be signed out. Anyone on your list with an email can sign back in by email; anyone else needs to be added by email." Its **Make invite-only** button asks for an inline "Yes / Cancel" confirmation that repeats the count.
+
+**What it does**, in one step that takes the gate lock (see "Wrong-answer limits"):
+
+- The family becomes invite-only, and its question and accepted answers are deleted.
+- Every supporter in the family who doesn't have a verified email is signed out, including everyone reading without one, as changing the answers does (see "Changing the community question"). Supporters with a verified email and family members stay signed in.
+- Nothing else changes: its people, supporters, groups, updates and their audiences, notes, reactions, photos, videos, ways to help, and settings are as they were. An update shared with Everyone stays so, and now means every supporter the family has added. No emails are sent.
+
+**Afterward**, the family follows "Invite-only families": the signed-out page has the sign-in box and "Request an invite" in place of the question, and the server refuses every answer. A supporter who has an email on their record, verified or not, can get a sign-in link from the box at once, which verifies it as any magic link does. A reader who never gave an email can't sign in; they stay on the lists of reactions and notes they left, unnamed, and the family can add them by email as it would anyone. An answer given at the same moment as the change is either checked before it and signed out with everyone else, or refused.
+
+Only an admin of that family can do this; the server refuses anyone else, and refuses a family that is already invite-only.
 
 ### Requesting an invite
 
@@ -401,6 +417,8 @@ Anyone can ask an invite-only family for an invite, with any name and message, a
 A family member who isn't an admin is not a lesser-trusted member: they see every update and every supporter's name, email, and phone number, and can delete any update or note. Being an admin only adds managing the family.
 
 An invite-only family's welcome email signs in whoever uses its link, once, for 7 days. Forwarded in that week, it lets the recipient read as that supporter instead, until the family removes them. This trades a little safety for a single step, since many supporters are elderly; the 15-minute link from "Sign in by email" is the safer path after that.
+
+Making a family invite-only locks out, without notice, every reader who answered the question and never gave an email, since the app has no address for them. The family should tell its readers beforehand, or ask them to add an email through the feed's prompt, which verifies it once they confirm it. Supporters who gave an email without confirming it are signed out too, but can sign back in by email, and the family can see them in its list.
 
 Anyone who knows the answer can read without giving a name or email. The family sees how many devices are signed in without a verified email, but not who is behind them. If the number looks too high, or the family suspects the answer has spread, the fix is to change the answer, which signs all of them out.
 

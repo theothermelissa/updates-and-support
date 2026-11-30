@@ -461,6 +461,8 @@ export async function changeQuestion(
   return db.$transaction(async (tx) => {
     await lockGate(tx, person.familyId);
     const before = await tx.family.findUniqueOrThrow({ where: { id: person.familyId } });
+    // Made invite-only since the check above: such a family never gets a question again.
+    if (before.inviteOnly) throw new RequestError(403, "This family is invite-only.");
     const family = await tx.family.update({
       where: { id: person.familyId },
       data: { question, acceptedAnswers: answers },
@@ -469,6 +471,34 @@ export async function changeQuestion(
       ? await tx.session.deleteMany({ where: unverifiedSessions(person.familyId) })
       : { count: 0 };
     return { question: family.question, acceptedAnswers: family.acceptedAnswers, signedOut };
+  }, QUEUE);
+}
+
+// An admin makes their family invite-only, once and for good (see spec/access.md, "Making a
+// family invite-only"). Under the gate lock, so no answer is checked against the old answers once
+// this commits: the family stops having a question, and every supporter without a verified email
+// is signed out, as changing the answers does. Anyone with an email on their record can sign back in
+// by email. Nothing else changes, and no emails are sent.
+export async function makeInviteOnly(db: Db, person: Person): Promise<{ signedOut: number }> {
+  return db.$transaction(async (tx) => {
+    await lockGate(tx, person.familyId);
+    // The family row's lock, so a demotion or removal of this admin takes turns with this; then
+    // the admin check reads the database, not `person`, since this can't be undone.
+    await tx.$executeRaw`SELECT 1 FROM "Family" WHERE id = ${person.familyId} FOR UPDATE`;
+    const actor = await tx.person.findFirst({
+      where: { id: person.id, role: "family", removedAt: null, isAdmin: true },
+    });
+    if (!actor) throw new RequestError(403, ONLY_ADMINS);
+    // Read under the lock, so two admins converting at once, or a change to the question at the
+    // same moment, take turns.
+    const family = await tx.family.findUniqueOrThrow({ where: { id: person.familyId } });
+    if (family.inviteOnly) throw new RequestError(409, "This family is already invite-only.");
+    await tx.family.update({
+      where: { id: person.familyId },
+      data: { inviteOnly: true, question: "", acceptedAnswers: [] },
+    });
+    const { count: signedOut } = await tx.session.deleteMany({ where: unverifiedSessions(person.familyId) });
+    return { signedOut };
   }, QUEUE);
 }
 

@@ -66,10 +66,13 @@ async function checkAnswer(tx: Prisma.TransactionClient, familyId: string, clien
     tx.gateAttempt.count({ where: { familyId, network: client.network, createdAt: { gt: since } } }),
   ]);
   if (byBrowser >= BROWSER_LIMIT || byNetwork >= NETWORK_LIMIT) return "limited" as const;
-  const { acceptedAnswers } = await tx.family.findUniqueOrThrow({
+  const { acceptedAnswers, inviteOnly } = await tx.family.findUniqueOrThrow({
     where: { id: familyId },
-    select: { acceptedAnswers: true },
+    select: { acceptedAnswers: true, inviteOnly: true },
   });
+  // Read under the lock, so a family made invite-only since the caller loaded it accepts no
+  // answer, whatever answers the row holds, and the refusal records no attempt.
+  if (inviteOnly) return "wrong" as const;
   if (isCorrectAnswer(answer, acceptedAnswers)) return "correct" as const;
   await tx.gateAttempt.create({ data: { familyId, ...client } });
   return "wrong" as const;
@@ -192,10 +195,12 @@ export async function signInWithVerifyLink(
   const found = await findUsableLink(db, family.slug, token, "verify");
   if (!found || found.person.role !== "supporter") return { result: "invalid" };
 
-  const outcome = await db.$transaction((tx) => checkAnswer(tx, family.id, client, answer), QUEUE);
-  if (outcome !== "correct") return { result: outcome };
-
+  // Checking the answer and signing in share one transaction under the gate lock, as in
+  // answerGate, so a change to the answers, or to the family becoming invite-only, lands wholly
+  // before this or after it, and its sign-out then ends the session created here.
   return db.$transaction(async (tx) => {
+    const outcome = await checkAnswer(tx, family.id, client, answer);
+    if (outcome !== "correct") return { result: outcome };
     // Promotion and removal update this row, so they wait for this transaction, and their
     // session cleanup then sees the session created here. Without the lock, a promotion
     // could land between this check and the insert, leaving a family-member session.
@@ -215,5 +220,5 @@ export async function signInWithVerifyLink(
     });
     await markVerified(tx, person);
     return { result: "signed-in" as const, sessionToken };
-  });
+  }, QUEUE);
 }
