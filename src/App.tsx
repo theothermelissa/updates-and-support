@@ -76,15 +76,17 @@ function FamilyPage({ slug, page }: { slug: string; page?: string }) {
   return <FamilyFrame slug={family.slug} home={family.home} page={shown} />;
 }
 
-// A View's accent color replaces the app's primary color (buttons and the current page), with
-// white text on it. None puts the theme's own back.
+// A View's accent color replaces the app's primary color (buttons) and colors the page headings,
+// with white text on it. None puts the theme's own back.
 function applyAccent(key?: string | null) {
   const style = document.documentElement.style;
   const hex = accentHex(key);
   if (hex) {
     style.setProperty("--primary", hex);
     style.setProperty("--primary-foreground", "#ffffff");
+    style.setProperty("--brand", hex);
   } else {
+    style.removeProperty("--brand");
     style.removeProperty("--primary");
     style.removeProperty("--primary-foreground");
   }

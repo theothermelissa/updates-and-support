@@ -66,7 +66,7 @@ export function FamilyShell(props: {
       onContextMenu={props.noCopy ? blockOutsideEditable : undefined}
     >
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words text-(--brand)">
           <a href={props.home} data-slot="family-name" onClick={followLink}>
             {me.family.displayName}
           </a>

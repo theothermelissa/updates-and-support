@@ -118,7 +118,8 @@ function InviteOnlyGate({ slug, displayName, canRequest }: { slug: string; displ
                 <Field label="Email">
                   <EmailInput required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
-                <Button variant="outline" disabled={state === "sending"}>
+                {/* Beside "Request an invite" it is the quieter choice; alone, as on a View, it's the main one. */}
+                <Button variant={canRequest ? "outline" : "default"} disabled={state === "sending"}>
                   Send me a sign-in link
                 </Button>
               </form>
