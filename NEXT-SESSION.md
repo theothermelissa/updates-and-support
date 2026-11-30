@@ -14,8 +14,6 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
   Melissa's idea while deciding per-group notes: choose to leave all earlier posts as Everyone, share them with the new group, or make them Family members only. It rewrites every post's audience in bulk, and a video update can't be edited (see `spec/updates.md`), so decide how videos are handled and whether the change is undoable. Until it exists, creating a group leaves earlier posts as Everyone.
 - **2026-11-24** — Follow-ups cut from notes and reactions per group.
   A note's audience can't be changed after it's left; supporters aren't told who sees their notes; no admin preview of who sees what; family notes can't be aimed at individual groups; the reader's peer set is loaded on every notes or reactions request, so revisit it if feed polling shows load. Add whichever real use shows to be missing.
-- **2026-11-24** — Public updates, readable without signing in.
-  Melissa wants some posts public. It breaks "shown only to people signed in," so settle before specifying: "Public" is a deliberate choice, never a default, and can't be undone once copied; anonymous readers see the update only, with no notes, reactions, or names; what the signed-out page shows beside the gate or request form; photos and videos served to anonymous readers through a check that the update is public; banner wording that doesn't call it private; pages stay `noindex`. Do it after per-group notes and before Views.
 - **2026-11-23** — Views: a name, branding, and domain per group.
   A View is a group with its own front door: name, accent color, maybe a logo, and an optional custom domain. On a View's domain a reader sees only updates shared with that View's group, and emails link to that domain under that name. The domain only narrows what's shown and never grants access. Decide whether updates shared with Everyone show on every View. Family members post from an admin domain that also serves the family's own View to close relatives and friends. Each domain is added in Vercel by hand and attached with an operator script; real domains never go in the repo. Don't attach the admin domain to the Vercel project before this ships: `ROOT_FAMILY_SLUG` would show the existing family at its root. If its DNS goes through Cloudflare, keep records DNS-only so no proxy decrypts the app's traffic.
 
@@ -28,6 +26,9 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
 - **2026-10-16** — Give this app its own Cloudinary environment and check its credit use.
   The app shares Melissa's free-plan environment with her other, inactive projects, so its key can reach their assets, and storage, bandwidth, and conversions share one credit pool. Check usage after launch week, and move to a separate environment if another project becomes active.
 
+- **2026-11-26** — Revoke a public update's photo links when it stops being public.
+  Photo links are permanent signed links, so un-publishing (or turning public updates off) stops the server giving out new ones but a link already given keeps working until the photo is deleted. Revoking would mean renaming the photo in Cloudinary and updating its row. Came up while specifying public updates.
+
 ## Launch-week watching
 
 - **2026-10-12** — Revisit the gate's per-network limit on shared networks.
@@ -35,6 +36,8 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
 
 ## Features and fixes
 
+- **2026-11-26** — Page through public updates, and let an admin preview the signed-out page.
+  The signed-out page shows only the latest 20 public updates with no "more," and it loads once without refreshing. Admins check how it looks by opening a private window. Cut for speed when public updates shipped; add whichever real use shows to be missing.
 - **2026-11-26** — Let a family member set one photo's taken date by hand.
   Photos posted before taken dates were kept have none, and "Use the date from my photos" skips them. Cut for speed when taken dates were stored; add it if editing old updates shows the need.
 - **2026-11-26** — Handle large HEIC photos in desktop browsers other than Safari.
