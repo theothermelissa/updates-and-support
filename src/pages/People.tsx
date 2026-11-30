@@ -346,7 +346,7 @@ export function People({ slug, home, me, reloadMe }: FamilyPageProps) {
       )}
 
       <Section title={`Groups (${people.groups.length})`}>
-        <Groups slug={slug} groups={people.groups} supporters={people.supporters} reload={load} />
+        <Groups slug={slug} groups={people.groups} supporters={people.supporters} inviteOnly={inviteOnly} reload={load} />
       </Section>
 
       <Section title="Reactions on notes">
