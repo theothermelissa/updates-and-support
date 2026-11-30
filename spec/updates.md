@@ -80,6 +80,8 @@ If a chosen group is deleted while the form is open, posting or saving is refuse
 
 **Telling them apart.** In the feed, family members see a small, muted label under the author and time on every update not shared with everyone, such as "Shared with Investors, Neighbors" "Family members only," or "Public." Supporters never see a label, and the server never sends them an update's audience.
 
+**On a View's domain** (see [access.md](access.md#views)), a supporter reads only updates whose audience is Everyone, Public, or includes that View's group. Other groups' updates and Family members only ones don't appear there, though the same supporter may read them on the family's own address or another View's domain.
+
 Only family members choose or change an audience; the server refuses anyone else, accepts only the family's own groups, and accepts Family members only as a choice only from an invite-only family.
 
 ## Public updates
@@ -374,7 +376,7 @@ Changing an update's audience, by editing it or deleting a group, sends no email
 
 Notifications are on when someone is added or gives an email, and anyone signed in with an email can turn them off or back on (see [access.md](access.md#signing-out-and-notifications)).
 
-- The subject and body say only that there is a new update from the family, using the family's display name, with a link to the family's site. They never include any update content, or who the update is shared with. When the update has photos, the subject says how many, as in "Sam's Updates has a new update (2 photos)"; the photos themselves are never attached or linked. When the update is a video, the subject says so, as in "Sam's Updates has a new update (video)"; the video is never attached or linked.
+- The subject and body say only that there is a new update from the family, using the family's display name, with a link to the family's site. A supporter who belongs to a group with a View gets the email under that View's name, linking to its domain (see [access.md](access.md#emails)). They never include any update content, or who the update is shared with. When the update has photos, the subject says how many, as in "Sam's Updates has a new update (2 photos)"; the photos themselves are never attached or linked. When the update is a video, the subject says so, as in "Sam's Updates has a new update (video)"; the video is never attached or linked.
 - Each email has an unsubscribe link to a page with a "Turn off notifications" button, which works without signing in. The button, rather than the link alone, keeps email security scanners that open links from unsubscribing people.
 - Each email also has `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so mail apps that offer their own "Unsubscribe" button can turn notifications off in one click. Scanners don't send that request.
 - If the emails can't be sent, the update is still posted.
