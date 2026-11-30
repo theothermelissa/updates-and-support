@@ -50,3 +50,14 @@ In a scratchpad server, as in `claude/lessons.md`, at 360px with a seeded questi
 - No notice to readers, since the app has no address for the anonymous ones; the spec tells the family to warn them first.
 - No way back to a question, by design.
 - The conversion isn't undoable and isn't recorded anywhere beyond the family's new kind.
+
+## Results
+
+Built as planned, plus three changes from the plan's review. `npm run typecheck` and `npm test` pass (647 tests), also with `.env` moved aside.
+
+- `changeQuestion` re-checks `inviteOnly` under the gate lock, so a question change that passed its early check can't write answers back into a family converted a moment later.
+- `checkAnswer` reads `inviteOnly` under the lock and refuses without recording an attempt, so no answer works for an invite-only family whatever its row holds or whichever copy of the family a request loaded.
+- `signInWithVerifyLink` checks the answer and signs in in one transaction under the gate lock, as `answerGate` does. Its old two-transaction form could finish after a conversion, but only for someone who had just verified their email, who is meant to stay signed in anyway, so no test tells the two forms apart; the change keeps both paths alike.
+- The in-transaction admin check replaces `requireAdmin`, which it made redundant and would have hidden from the tests.
+
+Each rule was removed in turn and a test failed: the in-transaction admin check, the gate lock, the session deletion, the already-invite-only guard, the clearing of the answers, the `changeQuestion` re-check, and the `checkAnswer` guard. A browser check at 360px showed the section with its count, the inline confirmation, the reloaded People page with no question and with the domain box on a group card, and the signed-out page with the sign-in box and "Request an invite".

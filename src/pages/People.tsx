@@ -37,6 +37,7 @@ export function People({ slug, home, me, reloadMe }: FamilyPageProps) {
   const inviteOnly = me.family.inviteOnly;
   const [people, setPeople] = useState<PeopleData | "loading" | "forbidden" | "signed-out" | "not-found">("loading");
   const [question, setQuestion] = useState("");
+  const [converting, setConverting] = useState<"idle" | "confirm" | "busy">("idle");
   const [answers, setAnswers] = useState("");
   const [noteReactions, setNoteReactions] = useState<string[]>([]);
   const [choosingNoteReactions, setChoosingNoteReactions] = useState(false);
@@ -225,6 +226,16 @@ export function People({ slug, home, me, reloadMe }: FamilyPageProps) {
       setPrivacyNoticeStatus({ text: "Saved", error: false });
       reloadMe();
     } else setPrivacyNoticeStatus({ text: data?.error ?? "Couldn't save. Please try again.", error: true });
+  }
+
+  // Making the family invite-only can't be undone. The page reloads after, so the navigation, the
+  // People page, and the signed-out page all show the new kind.
+  async function makeInviteOnly() {
+    setConverting("busy");
+    const { status, data } = await api<{ error?: string }>(slug, "invite-only", { method: "POST" });
+    if (status === 200) return location.reload();
+    setConverting("idle");
+    setMessage({ text: data?.error ?? "Something went wrong. Please try again.", error: true });
   }
 
   async function saveQuestion(e: FormEvent) {
@@ -505,6 +516,33 @@ export function People({ slug, home, me, reloadMe }: FamilyPageProps) {
               </form>
             </CardContent>
           </Card>
+        </Section>
+      )}
+
+      {!inviteOnly && (
+        <Section title="Make this family invite-only">
+          <p className="text-muted-foreground">
+            Readers will no longer be able to get in by answering the question. Only people you've added can sign in, by
+            email. This can't be undone. {devices(people.devicesWithoutVerifiedEmail)} will be signed out. Anyone on your
+            list with an email can sign back in by email; anyone else needs to be added by email.
+          </p>
+          {converting === "idle" ? (
+            <Button variant="outline" onClick={() => setConverting("confirm")}>
+              Make invite-only
+            </Button>
+          ) : (
+            <Confirm
+              yes="Yes, make invite-only"
+              disabled={converting === "busy"}
+              onYes={makeInviteOnly}
+              onCancel={() => setConverting("idle")}
+            >
+              <p>
+                Make this family invite-only for good? {devices(people.devicesWithoutVerifiedEmail)} will be signed
+                out.
+              </p>
+            </Confirm>
+          )}
         </Section>
       )}
     </>
