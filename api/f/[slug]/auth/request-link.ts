@@ -11,7 +11,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ctx = await familyContext(getDb(), req, res);
   if (!ctx) return;
   if (typeof body.email === "string") {
-    await requestSignInLink(getDb(), sendEmail, ctx.family.slug, body.email);
+    await requestSignInLink(getDb(), sendEmail, ctx.family.slug, body.email, ctx.view);
   }
   // The same reply whether or not the email is known.
   res.status(200).json({ ok: true });

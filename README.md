@@ -46,6 +46,8 @@ What the app should do lives in `spec/`, starting with `spec/MASTER_SPEC.md`. Ho
 | `npm run db:migrate` | Creates and applies a migration after editing `prisma/schema.prisma`. |
 | `npm run family:create` | Creates a family and its family members, prompting for each detail, and prints the family's address. It asks first whether the family is invite-only (no community question; family members add supporters by email), which can't be changed later. Uses `DATABASE_URL`. |
 | `npm run family:rename` | Gives a family a new display name, address, or both, asking before changing anything. The old address stops working at once. Uses `DATABASE_URL`. |
+| `npm run view:attach` | Gives one of an invite-only family's groups a domain of its own, making it a View, asking before changing anything. Add the domain to the Vercel project and its DNS by hand afterward; keep Cloudflare records DNS-only. Uses `DATABASE_URL`. |
+| `npm run view:detach` | Removes a group's domain and its View name and color. Remove the domain from the Vercel project afterward. Uses `DATABASE_URL`. |
 | `npm run email:test -- you@example.com` | Sends one test email through Resend. Needs `RESEND_API_KEY` and `EMAIL_FROM` set for that command. |
 
 ## Working on a change
@@ -99,3 +101,5 @@ Vercel deploys `main` to production and every pull request to a preview URL.
 **Creating a family in production:** run `npm run family:create` with `DATABASE_URL` set to the production connection string from the Neon console.
 
 **Renaming a family in production:** copy the production connection string from the Neon console and run `DATABASE_URL="$(pbpaste)" npm run family:rename`. Everyone signs in again at the new address: supporters by answering the question, family members with Family sign-in. To keep links to the old address working, add `old=new` to `FAMILY_REDIRECTS` in Vercel's Production variables and redeploy. Real family addresses go only there, never in this repository.
+
+**Giving a group its own domain (a View):** only for an invite-only family, and the group must exist first. Run `DATABASE_URL="$(pbpaste)" npm run view:attach`, then add the domain to the Vercel project (Settings → Domains) and point its DNS at Vercel. Don't attach the family's own admin domain until Views has shipped, since `ROOT_FAMILY_SLUG` would show the family at its root. An admin then sets the View's name and color on the People page. To undo it, run `npm run view:detach` and remove the domain from Vercel. Real domains go only in the database and Vercel, never in this repository.

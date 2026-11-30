@@ -1,12 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { getSession, signOut } from "./auth.js";
 import { browserId, readSessionCookie, setSessionCookie } from "./cookies.js";
+import type { Reader } from "./audience.js";
 import type { Db } from "./db.js";
 import { RequestError } from "./errors.js";
 import { findFamilyBySlug } from "./families.js";
 import type { Client } from "./gate.js";
 import type { Family, Person } from "./generated/prisma/client.js";
 import { networkKey } from "./network.js";
+import { hostOf, viewForHost, type View } from "./views.js";
 
 // Shared request plumbing for the handlers in api/f/[slug]/.
 
@@ -15,24 +17,30 @@ export function param(req: VercelRequest, name: string): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
-// The family named in the URL and whoever is signed in to it, or null after
-// replying 404 for an unknown family.
+// The family named in the URL and whoever is signed in to it, or null after replying 404 for an
+// unknown family. On a View's domain (see spec/access.md, "Views"), only that View's family is
+// served, a family member's session counts as no session at all, and a supporter comes back as
+// a Reader carrying the View's group, which narrows everything they read.
 export async function familyContext(
   db: Db,
   req: VercelRequest,
   res: VercelResponse,
-): Promise<{ family: Family; person: Person | null } | null> {
+): Promise<{ family: Family; person: Reader | null; view: View | null } | null> {
   // Family responses are private; no browser or CDN may keep a copy.
   res.setHeader("Cache-Control", "no-store");
   const slug = param(req, "slug");
   const family = await findFamilyBySlug(db, slug);
-  if (!family) {
+  const view = await viewForHost(db, hostOf(req));
+  // Compared by family, not by the slug in the URL, which may be an old address another family
+  // has taken over. Before the session cookie is read.
+  if (!family || (view && view.familyId !== family.id)) {
     res.status(404).json({ error: "Not found" });
     return null;
   }
   const token = readSessionCookie(req, slug);
-  const person = token ? await getSession(db, slug, token) : null;
-  return { family, person };
+  const session = token ? await getSession(db, slug, token) : null;
+  const person = session && view ? (session.role === "family" ? null : { ...session, viewGroupId: view.groupId }) : session;
+  return { family, person, view };
 }
 
 // Request bodies must be JSON, which cross-site HTML forms cannot send.

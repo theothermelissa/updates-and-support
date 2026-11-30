@@ -13,6 +13,7 @@ import { RequestError } from "./errors.js";
 import { familyHomePath, validNameAndEmail } from "./families.js";
 import type { Family, Person, Prisma } from "./generated/prisma/client.js";
 import { hashToken, newToken } from "./tokens.js";
+import type { View } from "./views.js";
 
 const HOUR = 60 * 60 * 1000;
 export const BROWSER_LIMIT = 5;
@@ -31,13 +32,15 @@ export type GateResult =
 // All a visitor who isn't signed in may learn about a family. The slug is the family's current
 // address and home its home page's path, so a page reached elsewhere can move to where it lives.
 // An invite-only family has no question.
-export function gateInfo(family: Family) {
+// On a View's domain it shows the View's name and color, and the home page is the root.
+export function gateInfo(family: Family, view: View | null = null) {
   return {
-    displayName: family.displayName,
+    displayName: view?.name ?? family.displayName,
     slug: family.slug,
-    home: familyHomePath(family.slug),
+    home: view ? "/" : familyHomePath(family.slug),
     inviteOnly: family.inviteOnly,
     ...(family.inviteOnly ? {} : { question: family.question }),
+    ...(view ? { view: true, accent: view.accent } : {}),
   };
 }
 

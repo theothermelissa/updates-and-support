@@ -17,14 +17,21 @@ export type AudienceInput = "everyone" | "family" | "public" | { groups: string[
 // Only family members ever receive it.
 export type AudienceView = "everyone" | "public" | { groups: { id: string; name: string }[] };
 
+// Someone reading through a View's domain carries that View's group, so every read that takes a
+// person (the feed, one update, reactions, notes, the wall) is narrowed without being edited.
+export type Reader = Person & { viewGroupId?: string | null };
+
 // The updates this person may see. Family members see every update in their family. A supporter
 // sees those shared with everyone, and those shared with a group of their own family that they
-// belong to while their email is verified and they aren't removed. Read from the database on
-// every call, never from the session's copy of the person. Combine it with other conditions as
-// `{ AND: [..., visibleUpdates(person)] }`, never by spreading, so a caller's own `OR` can't
-// replace it.
-export function visibleUpdates(person: Person): Prisma.UpdateWhereInput {
-  if (person.role === "family") return { familyId: person.familyId };
+// belong to while their email is verified and they aren't removed. A reader on a View's domain
+// sees only those shared with everyone or with that View's group (and, for a supporter, only
+// while they're a member of it). Read from the database on every call, never from the session's
+// copy of the person. Combine it with other conditions as `{ AND: [..., visibleUpdates(person)] }`,
+// never by spreading, so a caller's own `OR` can't replace it.
+export function visibleUpdates(person: Person | Reader): Prisma.UpdateWhereInput {
+  const viewGroupId = (person as Reader).viewGroupId;
+  // Checked before the role, so a family member carrying a View is narrowed too.
+  if (person.role === "family" && !viewGroupId) return { familyId: person.familyId };
   return {
     familyId: person.familyId,
     OR: [
@@ -35,12 +42,10 @@ export function visibleUpdates(person: Person): Prisma.UpdateWhereInput {
           some: {
             group: {
               familyId: person.familyId,
-              members: {
-                some: {
-                  personId: person.id,
-                  person: { emailVerifiedAt: { not: null }, removedAt: null },
-                },
-              },
+              ...(viewGroupId ? { id: viewGroupId } : {}),
+              ...(person.role === "family"
+                ? {}
+                : { members: { some: { personId: person.id, person: { emailVerifiedAt: { not: null }, removedAt: null } } } }),
             },
           },
         },

@@ -5,6 +5,7 @@ import { RequestError } from "./errors.js";
 import { validNameAndEmail } from "./families.js";
 import type { Client } from "./gate.js";
 import type { Family, Person } from "./generated/prisma/client.js";
+import type { View } from "./views.js";
 import { createSupporter, inviteRequestCutoff, requireAdmin, sendSupporterWelcome } from "./people.js";
 
 export const NETWORK_LIMIT_PER_HOUR = 5;
@@ -36,7 +37,10 @@ export async function requestInvite(
   family: Family,
   client: Client,
   input: { name?: unknown; email?: unknown; message?: unknown },
+  view: View | null = null,
 ): Promise<RequestResult> {
+  // A View's domain doesn't take requests: it has no way to say which group they came from.
+  if (view) throw new RequestError(404, "Not found");
   const { name, email } = validNameAndEmail(input.name, input.email);
   const message = validMessage(input.message);
   if (!family.inviteOnly) throw new RequestError(403, "This family isn't invite-only.");

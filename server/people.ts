@@ -112,6 +112,10 @@ export type GroupView = {
   members: { id: string; name: string; email: string; emailVerified: boolean; removed: boolean }[];
   // How many updates are shared with this group and no other, for the deletion's confirmation.
   onlyHere: number;
+  // A View's domain (set by the operator), the name shown there, and its accent color key; null for a group that isn't a View.
+  domain: string | null;
+  viewName: string | null;
+  accentColor: string | null;
 };
 
 // The family's groups and their members, each sorted by name. Members are supporters with an
@@ -135,6 +139,9 @@ async function groupsView(db: Db, familyId: string): Promise<GroupView[]> {
         }))
         .sort(byName),
       onlyHere: await db.update.count({ where: sharedOnlyWith(familyId, group.id) }),
+      domain: group.domain,
+      viewName: group.viewName,
+      accentColor: group.accentColor,
     })),
   ).then((views) => views.sort(byName));
 }

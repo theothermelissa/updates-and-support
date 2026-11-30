@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { PrivacyBanner } from "@/components/privacyBanner";
+import { accentHex } from "./lib/accent.js";
 import { FamilyFrame } from "./pages/FamilyFrame.js";
 import { api } from "./api.js";
 import { usePath } from "./navigate.js";
@@ -49,7 +50,7 @@ function FamilyPage({ slug, page }: { slug: string; page?: string }) {
   const [family, setFamily] = useState<{ slug: string; home: string } | null>(null);
   useEffect(() => {
     setFamily(null);
-    api<{ displayName?: string; slug?: string; home?: string }>(slug, "gate").then(
+    api<{ displayName?: string; slug?: string; home?: string; accent?: string | null }>(slug, "gate").then(
       ({ status, data }) => {
         if (status !== 200 || !data?.slug) return setFamily({ slug, home: `/f/${slug}` });
         const home = data.home ?? `/f/${data.slug}`;
@@ -59,6 +60,7 @@ function FamilyPage({ slug, page }: { slug: string; page?: string }) {
           return;
         }
         if (data.displayName) document.title = data.displayName;
+        applyAccent(data.accent);
         setFamily({ slug: data.slug, home });
       },
       () => setFamily({ slug, home: `/f/${slug}` }),
@@ -72,6 +74,22 @@ function FamilyPage({ slug, page }: { slug: string; page?: string }) {
   if (page === "unsubscribe") return withBanner(<Unsubscribe slug={family.slug} />);
   const shown = page === "people" ? "people" : page === "wall" ? "notes" : page === "help" ? "help" : "updates";
   return <FamilyFrame slug={family.slug} home={family.home} page={shown} />;
+}
+
+// A View's accent color replaces the app's primary color (buttons) and colors the page headings,
+// with white text on it. None puts the theme's own back.
+function applyAccent(key?: string | null) {
+  const style = document.documentElement.style;
+  const hex = accentHex(key);
+  if (hex) {
+    style.setProperty("--primary", hex);
+    style.setProperty("--primary-foreground", "#ffffff");
+    style.setProperty("--brand", hex);
+  } else {
+    style.removeProperty("--brand");
+    style.removeProperty("--primary");
+    style.removeProperty("--primary-foreground");
+  }
 }
 
 // A page shown with the standard privacy banner. FamilyFrame places its own, which shows the

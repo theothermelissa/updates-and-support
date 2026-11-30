@@ -282,7 +282,7 @@ A supporter is never shown a group's name, which groups exist or which they belo
 
 The same holds inside an update a supporter may read: a note they aren't to see (see "Groups and notes") is treated like a note that doesn't exist, and a reactor they aren't to see by name is only counted.
 
-The server sends an update's audience, and any group's name, only to family members. All of this is enforced on the server.
+The server sends an update's audience, and any group's name, only to family members. A View's name and color are sent only on requests that arrive on that View's own domain (see "Views"). All of this is enforced on the server.
 
 ### Groups and notes
 
@@ -297,6 +297,41 @@ Deleting asks for confirmation on the page. When some updates are shared only wi
 ### Who may manage groups
 
 Only an admin of that family can create, rename, or delete a group, change its members, or see any of it on the People page; the server refuses anyone else, and accepts only that family's own groups and supporters.
+
+## Views
+
+A **View** is a group with its own front door: a domain of its own, such as `updates.example.org`, a name, and an accent color. A supporter who visits a View's domain sees the family's site under the View's name and color, narrowed to the updates shared with that View's group. Views exist only on invite-only families; a family without one sees nothing of them.
+
+### Setting one up
+
+- **The operator attaches a domain** to one of a family's groups with a script (`view:attach`), giving the family's address, the group's name, and the domain, and removes it with `view:detach`. A domain is a lowercase hostname with no scheme, path, or port. A group has at most one, and no two groups share one. The script refuses a family that isn't invite-only, a domain already attached, a group that already has one, and the site's own address. The operator adds the domain to the hosting project by hand, and removes it there after detaching it. Real domains live only in the database and the hosting settings, never in this repository.
+- **Admins set a View's name and accent color** on the People page, in the Groups section, on any group that has a domain. They also see its domain there, which they can't change. A View's name is 1 to 100 characters; with none, the View uses the family's display name. The accent color is chosen from a fixed set of colors that all read clearly under white text, not typed in. The View's name is separate from the group's own name, since a supporter is never shown a group's name (see "Groups are invisible to supporters"), so the group can be named candidly.
+- **Deleting a group** deletes its View. Its domain stops being recognized at once, and the operator removes it from the hosting project.
+
+### What a visitor sees
+
+The server decides from the request's host. A host no View claims behaves as it always has: the family's own address, a preview, or a local host. On a View's domain:
+
+- **Only that family is served.** The domain's home page is the root of the site, as for a family shown at the site's root (see "Families"), and its other pages sit under the family's address. A request naming any other family's address gets "not found."
+- **Signed out**, a visitor sees the family's signed-out page for an invite-only family (see "Invite-only families") under the View's name and color: the sign-in box, then the family's public updates. It has no "Request an invite" link, and the server refuses requests for an invite that arrive on a View's domain.
+- **Signing in** works as "Sign in by email" does, and a link requested here brings the supporter back to this domain. Sessions are per host, so a supporter signs in again on each domain.
+- **Family members never sign in on a View's domain.** A family member's email gets the same "Check your email" reply as any other, but its link goes to the family's own address. The server accepts no family member session on a View's host and treats it as signed out.
+- **Signed in**, a supporter sees only the updates whose audience is Everyone, Public, or includes this View's group, and never another group's updates or Family members only ones (see [updates.md](updates.md#audience)). Everything on an update stays with it: a request naming an update outside this narrowing, or one of its notes or reactions, gets the same "not found" as for one that doesn't exist, and the feed, its live check, and the wall leave such updates out with no gap or count. How to help isn't narrowed. Whose notes a supporter reads, and whose names they see on reactions, still follows their groups as it does everywhere (see "Groups and notes").
+- **Name and color.** The View's name replaces the family's display name in the navigation bar, the browser tab's title, the signed-out page's heading, and as the author of public updates. The accent color replaces the app's primary color. The privacy banner is unchanged.
+
+### Emails
+
+A link in an email goes to a domain stored in the database, never to the host a request happened to name (see "Magic links").
+
+- **A sign-in link** requested on a View's domain uses that View's name and domain.
+- **A new-update email** uses the oldest View, by the date its domain was attached, of the recipient's groups on which that update shows (see [updates.md](updates.md#notifications)). Without one, it uses the family's own name and address, as does every email to a family member.
+- **Welcome, confirmation, and request emails** always use the family's own name and address.
+
+The unsubscribe links in an email use the same domain as its other links. An email never says which group someone is in.
+
+### Who may manage Views
+
+Only an admin of that family can set a View's name and color; the server refuses anyone else, and accepts only that family's own groups. Only the operator can attach or detach a domain.
 
 ## Reactions on notes
 
@@ -390,5 +425,7 @@ A supporter added by a family member is only as safe as the email typed in. If t
 A video, on a note or an update, is shown through a link to Cloudinary that the server creates only for someone who can see that note or update. The link is signed, so it can't be guessed or altered, but it doesn't expire: anyone who copies or is forwarded it can watch that video until the note or the update is deleted, including a supporter who has since been removed or taken out of the update's audience. They can't use it to find any other video. Links that expire need a Cloudinary plan the app doesn't use; this is about as much as someone could already keep by recording the screen while they had access. Deleting the note, or the update, deletes its video, and every link to it stops working within minutes, once Cloudinary has cleared its cached copies.
 
 Anyone who knows the answer can leave a note signed with any name, including one that isn't theirs, such as "Mom," and changing their name shows that name on their earlier notes and reactions too. The family can delete any note. A note's author who never gave an email isn't in the supporter list and can't be removed one by one; if it keeps happening, the fix is to change the answer, which signs out everyone without a verified email.
+
+A View's domain narrows what's shown; it never grants access and isn't a wall between groups. A supporter in two groups who learns the other group's domain can read its updates there too, and on the family's own address they read everything their memberships grant. A domain also tells whoever visits it that the family exists, and its name and color tell them what the View is called, since its signed-out page is public. A hostname that points at the site but that no View claims serves the site's ordinary pages, so a detached domain should also be removed from the hosting project. Family members never sign in on a View's domain, so a domain someone else controls never sees a family member's session. If a domain's DNS goes through a proxying service, the service can read everything sent over it, so keep such records DNS-only.
 
 A family that turns on public updates lets anyone with its address read the updates it marks public, with no gate and no limit on how many people or how often. Its address is no longer a secret worth guarding: the address only has a random suffix to stop guessing, and a family that has published updates will likely share it. The signed-out page then shows that the family exists, that it posts, and when, to anyone who opens it. Pages stay `noindex` and `robots.txt` disallows crawling, which asks search engines to stay away but doesn't stop one that ignores it. Public updates can't be counted or limited per reader, since the readers aren't known. Making an update not public stops the server giving out its text and its photo links, but anyone who has read it may have copied it, and a photo link already given keeps working until the photo is deleted (see the stated limit on photos above). The count of reactions on a public update includes reactions from every signed-in reader, unnamed. A public update's photo link, like any photo link, contains the family's internal ID in its path; the ID grants nothing, since every page and request is addressed by the family's slug and checked against a session.

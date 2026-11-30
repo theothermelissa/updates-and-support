@@ -9,8 +9,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!body) return;
   const ctx = await familyContext(getDb(), req, res);
   if (!ctx) return;
+  // On a View's domain a family member's link isn't accepted, or even spent.
   const result =
-    typeof body.token === "string" ? await signInWithLink(getDb(), ctx.family.slug, body.token) : null;
+    typeof body.token === "string" ? await signInWithLink(getDb(), ctx.family.slug, body.token, { supportersOnly: ctx.view !== null }) : null;
   if (!result) {
     return res.status(400).json({ error: "This link has expired or was already used." });
   }
