@@ -12,7 +12,7 @@ The app hosts many families. Each family has its own private site, its own suppo
 
 - **Family Member**: posts, edits, and deletes updates, leaves notes, and posts ways to help. Some family members are **admins**, who also manage the family's supporters, family members, groups, and settings. The person the updates are about is simply one of the family members.
 - **Supporter**: someone in the family's support network. Reads the updates shared with them, reacts and leaves notes, and can get an email when a new one is posted.
-- **Operator**: the person running the app (Melissa). Creates and renames families with command-line scripts. The operator is not a role inside the app.
+- **Operator**: the person running the app (Melissa). Creates families that use a community question, renames families, and deletes families, with command-line scripts, and turns signup on. The operator is not a role inside the app.
 
 A person who is both a supporter and a family member of different families has a separate, unrelated record in each.
 
@@ -20,7 +20,8 @@ A person who is both a supporter and a family member of different families has a
 
 ### MVP
 
-- Operator creates and renames families with scripts. → [access.md](access.md)
+- Operator creates and renames families with scripts, and can delete one. → [access.md](access.md)
+- Anyone can start an invite-only family at a page of its own: a family name, their name, and their email, then a link sent to that email creates the family only when it's opened, and signs them in as its first family member. Limited per email, per network, and overall, off until the operator turns it on. → [access.md](access.md#starting-a-family)
 - A family can be created invite-only: no community question, no anonymous readers, only supporters the family adds, who sign in by email, and a "Family members only" audience choice alongside Everyone and groups. Visitors can request an invite, and family members approve or decline requests on the People page. → [access.md](access.md#invite-only-families), [access.md](access.md#requesting-an-invite), [updates.md](updates.md#audience)
 - Family members sign in with magic links. Admins add and remove family members, and choose which of them are admins; a family member who isn't an admin posts and reads like any family member but manages nothing. → [access.md](access.md), [access.md](access.md#admins)
 - Supporters read the updates as soon as they answer the family's community question. Giving a name and email, to get notifications, is a separate, optional step. → [access.md](access.md)
@@ -45,7 +46,6 @@ A person who is both a supporter and a family member of different families has a
 
 These are planned but not yet specified. Each gets its own area spec when it becomes the next feature.
 
-- Self-serve family signup, replacing the operator script.
 - Export of a family's updates, so they never lose their journal if the app goes away.
 - For the wall of notes: unread markers, filtering by supporter and time, text search, and editing a note.
 - Supporters sharing contact details with each other, and reaching out for their own support.

@@ -13,6 +13,8 @@ A family has:
 
 The operator creates a family with a script, giving the display name, whether the family is invite-only, the question and accepted answers (for a family that isn't), and the name and email of each family member (at least one). The script prints the family's address. Whether a family is invite-only is chosen only when it's created and never changes.
 
+Anyone can also start an invite-only family without the operator (see "Starting a family"). The operator can delete any family with a script (see "Deleting a family").
+
 The operator can rename a family with another script, giving a new display name, a new slug, or both.
 - A new slug is words of lowercase letters and numbers joined by single hyphens, such as `for-sam`, and no other family may have it.
 - It may leave out the random suffix (see "Stated limits").
@@ -31,6 +33,48 @@ Two settings name real families, so they live in the hosting's settings rather t
 Each email belongs to at most one person in a family: someone is either a family member or a supporter there, never both. A supporter who has only answered the question has no name or email (see "Joining"); one who leaves a note has a name but may have no email.
 
 A visit to `/f/<slug>` for a slug that does not exist, and isn't redirected, shows the same generic "not found" page as any other unknown address.
+
+## Starting a family
+
+Anyone can start an invite-only family at `/start`, without the operator. It is off until the operator turns it on with the `SIGNUP_ENABLED` setting; while it's off, `/start` and everything below it show the generic "not found" page and the server refuses every request.
+
+### The page
+
+`/start` shows the app's name and one paragraph: "Updates and Support lets a family going through a sudden hard time post an update once for everyone who cares about them, privately. Tell us your family's name and your email, and we'll send a link to set up your family's site." Below it is a form with **Family name** (1 to 100 characters, such as "The Rivera Family"), **Your name** (1 to 100), and **Your email**, a "Send me a link" button, and links to the privacy policy and the terms (see "The privacy policy and terms"). No family's page links to it, and it never lists or names a family. Like every page, it is not indexable.
+
+Whatever the email belongs to, and whatever limit applies, the reply is the same: "Check your email. If that address can start a family, a link is on its way. It works for 24 hours." It never says whether anything was stored or sent. The one exception is when too many signups are waiting at once (see "Limits"), where the form says "Signups are paused right now. Please try again later." That reply doesn't depend on what was typed.
+
+### What is stored before the link is opened
+
+A pending signup: a hash of the link's token, the family name, the person's name and email, the network it came from, and when it expires, 24 hours after it was made. No family, person, or session exists until the link is used. Expired pending signups are deleted whenever a new signup is made, so they never count toward a limit.
+
+### Limits
+
+- **Per email:** at most 3 links an hour. A second request for an email with a link still pending sends nothing new within 10 minutes.
+- **Per network:** at most 5 stored signups an hour from one network (see "Wrong-answer limits" for what a network is).
+- **Overall:** at most 200 pending signups at once.
+
+Past the first two, nothing is stored or sent and the reply is the usual one. Past the third, the form says signups are paused.
+
+### The email and the link
+
+The email's subject is "Finish setting up your family's site." It says only that someone asked to start a family site with this address, gives the link, says it works once and for 24 hours, and says to ignore it if the reader didn't ask. It names no family, since emails are forwarded and shown in lock-screen previews. If it can't be sent, the signup is still stored.
+
+The link's token sits after the `#`, as in "Magic links", and opens a page with a **"Create my family site"** button and a line that continuing means agreeing to the terms and privacy policy. The link alone creates nothing, because email security scanners open links before the recipient does. Pressing the button spends the link and creates the family. A link that is expired or already used says "This link has expired or was already used," with a link back to `/start`. Of two presses at once, one creates the family.
+
+### The family it creates
+
+An invite-only family (see "Invite-only families") named as typed, with a slug made of that name and an 8-character random suffix (see "Families"), and a family member who is an admin, with the name and email given and the email already verified, since opening the link proved it. The family has no supporters, groups, or updates, public updates are off, and photos and videos work as the site's settings allow. The person is signed in at once, with a family member's session, and lands on the family's People page to add supporters. A family started this way has no domain controls: it can't have Views until the operator turns them on for it (see "Views").
+
+Starting a family never reveals another: someone whose email already belongs to a family gets a separate, unrelated family and record, as in "People".
+
+### Deleting a family
+
+The operator deletes a family with a script, for an abuse report or a request to remove someone's data. It takes the family's address, shows the family's display name, and asks for the address to be typed again before it deletes the family and everything in it: its people, sessions, updates, notes, reactions, groups, and requests. It also deletes the family's photos and videos from Cloudinary, and if Cloudinary can't be reached it lists the files still there. The family's address then shows the generic "not found" page.
+
+### The privacy policy and terms
+
+`/privacy` and `/terms` are pages of the app, readable by anyone without signing in, linked from `/start` and the link's page. They aren't a family's pages, so they show the standard privacy banner and nothing about any family. The operator writes their wording, and both must be in place before the operator turns signup on.
 
 ## Invite-only families
 
@@ -427,5 +471,7 @@ A video, on a note or an update, is shown through a link to Cloudinary that the 
 Anyone who knows the answer can leave a note signed with any name, including one that isn't theirs, such as "Mom," and changing their name shows that name on their earlier notes and reactions too. The family can delete any note. A note's author who never gave an email isn't in the supporter list and can't be removed one by one; if it keeps happening, the fix is to change the answer, which signs out everyone without a verified email.
 
 A View's domain narrows what's shown; it never grants access and isn't a wall between groups. A supporter in two groups who learns the other group's domain can read its updates there too, and on the family's own address they read everything their memberships grant. A domain also tells whoever visits it that the family exists, and its name and color tell them what the View is called, since its signed-out page is public. A hostname that points at the site but that no View claims serves the site's ordinary pages, so a detached domain should also be removed from the hosting project. Family members never sign in on a View's domain, so a domain someone else controls never sees a family member's session. If a domain's DNS goes through a proxying service, the service can read everything sent over it, so keep such records DNS-only.
+
+Starting a family is open to anyone who can receive email, with no review. Anyone can make families that hold nothing useful, and use the site's email and Cloudinary quota, until the operator deletes them. The limits (3 links an hour per email, 5 signups an hour per network, 200 pending) keep that from a flood, but a person with many networks and addresses can still make a few. The email proves an address is the person's own, and no more: nothing checks that the family is real. The reply never says whether an email is already a family member somewhere; how long it takes can. No CAPTCHA is used, because the third-party scripts it needs would break the rule against third-party embeds. If abuse appears, the operator turns signup off with `SIGNUP_ENABLED`.
 
 A family that turns on public updates lets anyone with its address read the updates it marks public, with no gate and no limit on how many people or how often. Its address is no longer a secret worth guarding: the address only has a random suffix to stop guessing, and a family that has published updates will likely share it. The signed-out page then shows that the family exists, that it posts, and when, to anyone who opens it. Pages stay `noindex` and `robots.txt` disallows crawling, which asks search engines to stay away but doesn't stop one that ignores it. Public updates can't be counted or limited per reader, since the readers aren't known. Making an update not public stops the server giving out its text and its photo links, but anyone who has read it may have copied it, and a photo link already given keeps working until the photo is deleted (see the stated limit on photos above). The count of reactions on a public update includes reactions from every signed-in reader, unnamed. A public update's photo link, like any photo link, contains the family's internal ID in its path; the ID grants nothing, since every page and request is addressed by the family's slug and checked against a session.
