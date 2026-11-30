@@ -2,6 +2,11 @@
 
 Deferred ideas and follow-ups, highest priority first. Claude maintains this list; see "The next-session backlog" in `CLAUDE.md`.
 
+## Next feature
+
+- **2026-11-30** — Self-serve family signup, replacing the `family:create` script.
+  Decided with Melissa; its spec is written once the "add a View's domain from the People page" change has merged, since the spec stays one feature ahead. A visitor gives a family name and an email at a separate `/start` page that no family links to, and a link sent to that email creates the family only when opened (nothing is stored before). Limits per email, per network, and overall. Only invite-only families, so the community-question mode stays operator-only. New families start with photos and videos on. Before it ships: a privacy policy and terms drafted, an operator way to delete a family (including its Cloudinary files), and families created this way can't add View domains until the operator turns that on, so strangers can't claim hostnames that reach the site. Also decide what `/start` shows beside the form, and whether it replaces the "simple page for `/`" idea below.
+
 ## Views (next features, in order)
 
 Decided with Melissa for her own family's site; each becomes its own spec, plan, and PR after group management ships. The existing family's site keeps its community question and sees none of this.
