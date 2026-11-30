@@ -8,11 +8,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "../api.js";
+import { ACCENT_COLORS } from "../lib/accent.js";
 
 // The People page's groups, as the server sends them to family members only.
 export type GroupMember = { id: string; name: string; email: string; emailVerified: boolean; removed: boolean };
 // onlyHere: how many updates are shared with this group and no other.
-export type PeopleGroup = { id: string; name: string; members: GroupMember[]; onlyHere: number };
+// domain, viewName, accentColor: the group's View, when the operator has given it a domain.
+export type PeopleGroup = {
+  id: string;
+  name: string;
+  members: GroupMember[];
+  onlyHere: number;
+  domain: string | null;
+  viewName: string | null;
+  accentColor: string | null;
+};
 // A supporter who can be added: listed (so has an email) and not removed.
 type Candidate = { id: string; name: string; email: string };
 
@@ -199,6 +209,7 @@ function GroupCard({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
+        {group.domain && <ViewSettings group={group} domain={group.domain} busy={busy} save={(view) => run(() => change({ view }, `Saved the look for ${group.name}.`))} />}
         {group.members.length === 0 ? (
           <p className="text-muted-foreground">No members yet.</p>
         ) : (
@@ -308,6 +319,60 @@ function GroupCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// The name and accent color shown on a View's domain. The domain itself is the operator's to change.
+function ViewSettings({
+  group,
+  domain,
+  busy,
+  save,
+}: {
+  group: PeopleGroup;
+  domain: string;
+  busy: boolean;
+  save: (view: { name: string; accent: string | null }) => Promise<unknown>;
+}) {
+  const [name, setName] = useState(group.viewName ?? "");
+  const [accent, setAccent] = useState<string | null>(group.accentColor);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void save({ name, accent });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
+      <p className="text-sm text-muted-foreground">
+        This group has its own domain: <span className="font-medium break-all text-foreground">{domain}</span>. People
+        who visit it see the name and color below.
+      </p>
+      <Field label="Name shown there (leave empty to use the family's name)">
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+      </Field>
+      <div className="space-y-2">
+        <div className="text-sm font-medium">Color</div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={accent === null ? "default" : "outline"} aria-pressed={accent === null} onClick={() => setAccent(null)}>
+            Standard
+          </Button>
+          {ACCENT_COLORS.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-label={c.label}
+              aria-pressed={accent === c.key}
+              title={c.label}
+              onClick={() => setAccent(c.key)}
+              style={{ backgroundColor: c.hex }}
+              className={`size-8 rounded-full border-2 ${accent === c.key ? "border-foreground ring-2 ring-ring/50" : "border-transparent"}`}
+            />
+          ))}
+        </div>
+      </div>
+      <Button disabled={busy}>Save look</Button>
+    </form>
   );
 }
 

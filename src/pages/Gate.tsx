@@ -12,7 +12,8 @@ import { api } from "../api.js";
 type GateResult = { result?: "wrong" | "limited" | "joined"; error?: string };
 
 // What GET gate says. question is absent on an invite-only family, which has none.
-export type GateInfo = { displayName: string; slug: string; home: string; inviteOnly: boolean; question?: string };
+// view: the page was reached on a View's domain, which takes no requests for an invite.
+export type GateInfo = { displayName: string; slug: string; home: string; inviteOnly: boolean; question?: string; view?: boolean };
 
 const MESSAGES = {
   wrong: "That's not the answer we have. Please try again.",
@@ -64,7 +65,7 @@ function GateBody({ slug, onJoined }: { slug: string; onJoined: () => void }) {
   }
 
   if (!info) return null;
-  if (info.inviteOnly) return <InviteOnlyGate slug={slug} displayName={info.displayName} />;
+  if (info.inviteOnly) return <InviteOnlyGate slug={slug} displayName={info.displayName} canRequest={!info.view} />;
   return (
     <PageShell title={info.displayName}>
       <Card>
@@ -88,7 +89,7 @@ function GateBody({ slug, onJoined }: { slug: string; onJoined: () => void }) {
 
 // An invite-only family's signed-out page: "sign in with your email," or ask the family for an
 // invite. Each says the same thing whether or not the email belongs to someone in the family.
-function InviteOnlyGate({ slug, displayName }: { slug: string; displayName: string }) {
+function InviteOnlyGate({ slug, displayName, canRequest }: { slug: string; displayName: string; canRequest: boolean }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"form" | "sending" | "sent" | "error">("form");
   const [requesting, setRequesting] = useState(false);
@@ -124,9 +125,11 @@ function InviteOnlyGate({ slug, displayName }: { slug: string; displayName: stri
             </CardContent>
           </Card>
           {state === "error" && <ErrorMessage>Something went wrong. Please try again.</ErrorMessage>}
-          <Button type="button" onClick={() => setRequesting(true)}>
-            Request an invite
-          </Button>
+          {canRequest && (
+            <Button type="button" onClick={() => setRequesting(true)}>
+              Request an invite
+            </Button>
+          )}
         </>
       )}
     </PageShell>

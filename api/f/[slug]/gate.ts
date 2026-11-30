@@ -15,7 +15,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET" && req.method !== "POST") return methodNotAllowed(res);
   const ctx = await familyContext(getDb(), req, res);
   if (!ctx) return;
-  if (req.method === "GET") return res.status(200).json(gateInfo(ctx.family));
+  if (req.method === "GET") return res.status(200).json(gateInfo(ctx.family, ctx.view));
 
   const body = jsonBody(req, res);
   if (!body) return;

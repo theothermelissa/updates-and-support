@@ -11,7 +11,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!ctx.person) return unauthorized(res);
   res.status(200).json({
     family: {
-      displayName: ctx.family.displayName,
+      displayName: ctx.view?.name ?? ctx.family.displayName,
+      // Only on a View's domain.
+      ...(ctx.view ? { accent: ctx.view.accent } : {}),
       photos: photoMode(photoSettingsFromEnv()),
       hasHelpRequests: await hasHelpRequests(getDb(), ctx.family.id),
       hasHelpMessage: hasHelpMessage(await helpMessage(getDb(), ctx.person)),

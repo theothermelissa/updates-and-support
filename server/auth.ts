@@ -3,6 +3,7 @@ import { appUrl, signInEmail, type SendEmail } from "./email.js";
 import { normalizeEmail } from "./families.js";
 import type { LinkPurpose, MagicLink, Person, Prisma } from "./generated/prisma/client.js";
 import { hashToken, newToken } from "./tokens.js";
+import type { View } from "./views.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -15,11 +16,14 @@ export const SESSION_LIFETIME = { family: 30 * DAY, supporter: 180 * DAY } as co
 
 // Sends a magic link if the email belongs to someone in the family who hasn't been
 // removed, within the rate limit. Returns nothing either way, so callers can't learn who is a member.
+// Asked on a View's domain, a supporter's link goes back to that domain under the View's name;
+// a family member's goes to the family's own address, since they never sign in on a View.
 export async function requestSignInLink(
   db: Db,
   send: SendEmail,
   slug: string,
   email: string,
+  view: View | null = null,
 ): Promise<void> {
   const address = normalizeEmail(email);
   const person = await db.person.findFirst({
@@ -35,7 +39,14 @@ export async function requestSignInLink(
 
   const link = newSignInLink();
   await db.magicLink.create({ data: { personId: person.id, ...link.data } });
-  await send(signInEmail(address, person.family.displayName, signInLinkUrl(slug, link.token)));
+  const onView = view && person.role === "supporter" && view.familyId === person.familyId ? view : null;
+  await send(
+    signInEmail(
+      address,
+      onView?.name ?? person.family.displayName,
+      signInLinkUrl(slug, link.token, onView ? `https://${onView.domain}` : appUrl()),
+    ),
+  );
 }
 
 // A new sign-in link's data, for creating alongside the person it belongs to.
@@ -49,8 +60,8 @@ export function newSignInLink(lifetime = LINK_LIFETIME) {
 
 // After "#", which browsers never send to a server: the token stays out of request
 // logs and survives redirects, such as Vercel's login check on previews.
-export function signInLinkUrl(slug: string, token: string): string {
-  return `${appUrl()}/f/${slug}/sign-in#token=${token}`;
+export function signInLinkUrl(slug: string, token: string, base = appUrl()): string {
+  return `${base}/f/${slug}/sign-in#token=${token}`;
 }
 
 // Spends an unused, unexpired sign-in link for this family, starts a session, and
@@ -59,15 +70,18 @@ export async function signInWithLink(
   db: Db,
   slug: string,
   token: string,
+  options: LinkOptions = {},
 ): Promise<{ sessionToken: string; person: Person } | null> {
   return db.$transaction(async (tx) => {
-    const found = await findUsableLink(tx, slug, token, "sign_in");
+    const found = await findUsableLink(tx, slug, token, "sign_in", options);
     if (!found) return null;
     // Removal and promotion update this row, so they take turns with this transaction:
     // removal's cleanup then sees the session created here, and spendLink re-reads the
     // person as they stand. Without the lock, removal could miss the session, or deadlock.
     await tx.$executeRaw`SELECT 1 FROM "Person" WHERE id = ${found.person.id} FOR UPDATE`;
-    const person = await spendLink(tx, slug, token, "sign_in");
+    // Again with the option: a supporter promoted to family member since the check above must
+    // not get a family session on a View.
+    const person = await spendLink(tx, slug, token, "sign_in", options);
     if (!person) return null;
 
     const sessionToken = newToken();
@@ -108,6 +122,10 @@ export function newVerificationLink() {
   };
 }
 
+// supportersOnly refuses a family member's link, before anything is spent: used on a View's domain,
+// where family members never sign in. allowUsed accepts a link that was already used.
+export type LinkOptions = { allowUsed?: boolean; supportersOnly?: boolean };
+
 // The unexpired link for this token, purpose, and family, with its person, or null after
 // logging why it was refused. Used links are refused unless allowUsed. Every check comes
 // before any link is spent, so a link pressed on the wrong page, or at another family's
@@ -117,7 +135,7 @@ export async function findUsableLink(
   slug: string,
   token: string,
   purpose: LinkPurpose,
-  { allowUsed = false } = {},
+  { allowUsed = false, supportersOnly = false }: LinkOptions = {},
 ): Promise<{ link: MagicLink; person: Person } | null> {
   const link = await tx.magicLink.findUnique({
     where: { tokenHash: hashToken(token) },
@@ -136,7 +154,9 @@ export async function findUsableLink(
             ? "link is for another family"
             : link.person.removedAt
               ? "person removed"
-              : null;
+              : supportersOnly && link.person.role === "family"
+                ? "family member's link on a View"
+                : null;
   if (refusal || !link) {
     console.warn(`${purpose} link refused at ${slug}: ${refusal}`);
     return null;
@@ -151,8 +171,9 @@ export async function spendLink(
   slug: string,
   token: string,
   purpose: LinkPurpose,
+  options: LinkOptions = {},
 ): Promise<Person | null> {
-  const found = await findUsableLink(tx, slug, token, purpose);
+  const found = await findUsableLink(tx, slug, token, purpose, options);
   if (!found) return null;
   // Conditional update: if two requests race, only one marks the link used.
   const spent = await tx.magicLink.updateMany({

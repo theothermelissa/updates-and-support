@@ -80,3 +80,13 @@ Stated in the spec and recorded in `NEXT-SESSION.md`: logo, "Request an invite" 
 ## Order of work
 
 Steps 1 to 5 and their tests first (all of the access logic), then 6 to 8. If the session runs short, ship through step 6: the operator can attach a domain and Views already narrow and send emails; only the name and color settings and their page remain, and a View without them falls back to the family's name and the default color.
+
+## Results
+
+Steps 1 to 8 are built and `npm run typecheck` and `npm test` pass (628 tests), also with `.env` moved aside.
+
+**Removal proofs.** Each rule was removed in turn and the matching test failed, then the file was restored: the narrowing in `visibleUpdates`; its membership test on the View's group; the family-id check in `familyContext`; the family-member refusal in `familyContext`; the `supportersOnly` refusal in `findUsableLink`; `supportersOnly` in `spendLink`; the stored-domain link base; the invite-request refusal; the "update shows on this View" check for emails; and the invite-only guard in `viewForHost`. Two removals first survived, and each got a test:
+- `spendLink`'s option was masked by the first check in `signInWithLink`. A test now holds the person's row lock, promotes them while their sign-in waits, and releases it, so the second check is the only thing in the way.
+- Nothing tested the invite-only guard in `viewForHost`.
+
+**Existing test changed.** The People page's group list now carries `domain`, `viewName`, and `accentColor`, so `groups.test.ts`'s exact-shape expectation includes them.

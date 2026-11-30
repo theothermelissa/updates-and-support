@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ctx = await familyContext(getDb(), req, res);
   if (!ctx) return;
   try {
-    const result = await requestInvite(getDb(), sendEmail, sendEmails, ctx.family, clientOf(req, res), body);
+    const result = await requestInvite(getDb(), sendEmail, sendEmails, ctx.family, clientOf(req, res), body, ctx.view);
     res.status(200).json({ result });
   } catch (err) {
     sendRequestError(res, err);

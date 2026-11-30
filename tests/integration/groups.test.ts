@@ -320,13 +320,16 @@ describe("the People page's groups", () => {
   it("lists each group's members and how many updates are shared only with it", async () => {
     const s = await setUp();
     const { groups } = await listAdminPeople(db, s.ana);
+    // None of these groups is a View, so each has no domain, name, or color.
+    const noView = { domain: null, viewName: null, accentColor: null };
     expect(groups).toEqual([
-      { id: s.cousins.id, name: "Cousins", members: [], onlyHere: 0 },
+      { id: s.cousins.id, name: "Cousins", members: [], onlyHere: 0, ...noView },
       {
         id: s.investors.id,
         name: "Investors",
         members: [{ id: s.hal.id, name: "Hal", email: "hal@example.com", emailVerified: true, removed: false }],
         onlyHere: 0,
+        ...noView,
       },
       {
         id: s.neighbors.id,
@@ -338,6 +341,7 @@ describe("the People page's groups", () => {
         ],
         // N and V; not NI, shared with Investors too, nor F.
         onlyHere: 2,
+        ...noView,
       },
     ]);
   });
