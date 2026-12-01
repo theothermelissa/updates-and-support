@@ -104,16 +104,20 @@ export function lookOf(family: { displayName: string }, view: View | null) {
   return { displayName: view?.name ?? family.displayName, accent: view?.accent ?? null };
 }
 
+// A domain another group has. The same words whoever has it, so this never says whether another
+// family uses it.
 const DOMAIN_UNAVAILABLE = "That domain can't be used.";
+// The site's own hosts aren't secret, so refusing one says plainly why.
+const SITE_OWN_ADDRESS = "That's this site's own address.";
 
 // An admin gives their family's group a domain, making it a View. Refuses a family that isn't
 // invite-only, a group that already has a domain, a domain another group has, and the site's own
-// host. A taken domain and the site's own get the same reply, so it never says whether another
-// family has one. Returns the stored domain.
+// host. A taken domain gets the same reply whoever has it, so it never says whether another family
+// has one; the site's own host says so plainly. Returns the stored domain.
 export async function attachDomain(db: Db, person: Person, groupId: string, input: unknown): Promise<string> {
   requireAdmin(person);
   const domain = cleanDomainInput(input);
-  if (siteHosts().has(domain)) throw new RequestError(400, DOMAIN_UNAVAILABLE);
+  if (siteHosts().has(domain)) throw new RequestError(400, SITE_OWN_ADDRESS);
   const family = await db.family.findUniqueOrThrow({ where: { id: person.familyId } });
   if (!family.inviteOnly) throw new RequestError(403, "Only an invite-only family can have Views.");
   let count: number;
