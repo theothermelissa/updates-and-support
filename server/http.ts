@@ -4,6 +4,7 @@ import { browserId, readSessionCookie, setSessionCookie } from "./cookies.js";
 import type { Reader } from "./audience.js";
 import type { Db } from "./db.js";
 import { RequestError } from "./errors.js";
+import { familyForHost } from "./familyDomain.js";
 import { findFamilyBySlug } from "./families.js";
 import type { Client } from "./gate.js";
 import type { Family, Person } from "./generated/prisma/client.js";
@@ -25,22 +26,31 @@ export async function familyContext(
   db: Db,
   req: VercelRequest,
   res: VercelResponse,
-): Promise<{ family: Family; person: Reader | null; view: View | null } | null> {
+): Promise<{ family: Family; person: Reader | null; view: View | null; atRoot: boolean } | null> {
   // Family responses are private; no browser or CDN may keep a copy.
   res.setHeader("Cache-Control", "no-store");
   const slug = param(req, "slug");
   const family = await findFamilyBySlug(db, slug);
-  const view = await viewForHost(db, hostOf(req));
+  const host = hostOf(req);
+  const domainFamily = await familyForHost(db, host);
+  const view = await viewForHost(db, host);
   // Compared by family, not by the slug in the URL, which may be an old address another family
-  // has taken over. Before the session cookie is read.
-  if (!family || (view && view.familyId !== family.id)) {
+  // has taken over. Before the session cookie is read. A host that is somehow both a family's
+  // domain and a View's is served as neither.
+  if (
+    !family ||
+    (domainFamily && view) ||
+    (view && view.familyId !== family.id) ||
+    (domainFamily && domainFamily.id !== family.id)
+  ) {
     res.status(404).json({ error: "Not found" });
     return null;
   }
   const token = readSessionCookie(req, slug);
   const session = token ? await getSession(db, slug, token) : null;
   const person = session && view ? (session.role === "family" ? null : { ...session, viewGroupId: view.groupId }) : session;
-  return { family, person, view };
+  // On the family's own domain nothing is narrowed and family members sign in as anywhere else.
+  return { family, person, view, atRoot: view !== null || domainFamily !== null };
 }
 
 // Request bodies must be JSON, which cross-site HTML forms cannot send.

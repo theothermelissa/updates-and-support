@@ -118,6 +118,7 @@ export async function attachDomain(db: Db, person: Person, groupId: string, inpu
   requireAdmin(person);
   const domain = cleanDomainInput(input);
   if (siteHosts().has(domain)) throw new RequestError(400, SITE_OWN_ADDRESS);
+  if (await db.family.findUnique({ where: { domain } })) throw new RequestError(409, DOMAIN_UNAVAILABLE);
   const family = await db.family.findUniqueOrThrow({ where: { id: person.familyId } });
   if (!family.inviteOnly) throw new RequestError(403, "Only an invite-only family can have Views.");
   let count: number;

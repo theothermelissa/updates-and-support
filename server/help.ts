@@ -1,6 +1,7 @@
 import type { Db } from "./db.js";
-import { appUrl, helpOfferEmail, type SendEmails } from "./email.js";
+import { helpOfferEmail, type SendEmails } from "./email.js";
 import { RequestError } from "./errors.js";
+import { familyBase } from "./familyDomain.js";
 import { isValidEmail, normalizeEmail, validName } from "./families.js";
 import { Prisma, type Person } from "./generated/prisma/client.js";
 import { requireFamilyMember } from "./people.js";
@@ -416,7 +417,7 @@ async function emailFamily(db: Db, send: SendEmails, familyId: string, exceptPer
       },
     },
   });
-  const link = `${appUrl()}/f/${family.slug}/help`;
+  const link = `${familyBase(family)}/f/${family.slug}/help`;
   await send(
     family.people.flatMap(({ email }) => (email ? [helpOfferEmail(email, family.displayName, link)] : [])),
   );

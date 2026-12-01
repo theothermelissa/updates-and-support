@@ -8,6 +8,7 @@ A family has:
 
 - a **display name**, such as "Sam's Updates" or "The Rivera Family". It heads the family's pages, is the browser tab's title on them, and names the family in emails, in phrases like "Sam's Updates has a new update."
 - a **slug**: the family's address. The family's site lives at `/f/<slug>`. A new family's slug is a name plus an 8-character random suffix, such as `rivera-k3f9m2xq`. The suffix keeps family addresses from being guessed or listed.
+- optionally a **domain** of its own, such as `updates.rivera.example`, that serves its site (see "Family domains")
 - a **community question** and one or more **accepted answers**, unless the family is invite-only (see "Invite-only families")
 - its family members, supporters, groups, and updates
 
@@ -31,6 +32,18 @@ Two settings name real families, so they live in the hosting's settings rather t
 Each email belongs to at most one person in a family: someone is either a family member or a supporter there, never both. A supporter who has only answered the question has no name or email (see "Joining"); one who leaves a note has a name but may have no email.
 
 A visit to `/f/<slug>` for a slug that does not exist, and isn't redirected, shows the same generic "not found" page as any other unknown address.
+
+### Family domains
+
+A family can have a **domain**: a hostname of its own, such as `updates.rivera.example`, that serves its whole site. It is for a family that wants its own address. The family's `/f/<slug>` address keeps working beside it. The operator sets or clears it with a script, giving the family's address and the domain; no one inside the app can. (Cleaning the domain and the refusals are as for a View's domain, see "Views".)
+
+- **The domain is the family's front door.** On it, the site's root, `/`, is the family's home page, as for a family shown at the site's root (see "Families"), and its other pages sit under the family's address. A request naming any other family's address gets "not found."
+- **Everyone signs in there as they do elsewhere**, family members included. Sessions are per host, so each person signs in again once on the new domain, and the family's address and the domain never share a session.
+- **Nothing is narrowed.** A family's domain shows exactly what its own address shows to the same person. Only a View's domain narrows what's shown (see "Views").
+- **Any family can have one**, community-question or invite-only.
+- **A domain belongs to one place.** The server refuses a domain that another family or a group (as a View's domain) has, and the site's own addresses, and the family keeps at most one. Clearing a family's domain stops it being recognized at once. A hostname that somehow belongs to both a family and a group is served as neither: "not found."
+- **Hosting is still by hand.** Setting a domain doesn't make it work: it works once the domain has also been added to the hosting project and its DNS points there. Until then it shows nothing from this app.
+- **Emails use it.** Every email to the family's people, family members and supporters, links to the domain rather than the site's own address, whichever address the request that sent it came to: sign-in, welcome, confirmation, invite-request, help-offer, and new-update emails, and their unsubscribe links. A View's emails still use the View's domain (see "Emails"). Links in emails sent before the domain was set keep working at the family's address.
 
 ## Invite-only families
 
@@ -339,10 +352,10 @@ The server decides from the request's host. A host no View claims behaves as it 
 
 ### Emails
 
-A link in an email goes to a domain stored in the database, never to the host a request happened to name (see "Magic links").
+A link in an email goes to a domain stored in the database, never to the host a request happened to name (see "Magic links"). Where a family has a domain of its own, that is the default for links to the family (see "Family domains").
 
 - **A sign-in link** requested on a View's domain uses that View's name and domain.
-- **A new-update email** uses the oldest View, by the date its domain was attached, of the recipient's groups on which that update shows (see [updates.md](updates.md#notifications)). Without one, it uses the family's own name and address, as does every email to a family member.
+- **A new-update email** uses the oldest View, by the date its domain was attached, of the recipient's groups on which that update shows (see [updates.md](updates.md#notifications)). Without one, it uses the family's own name and address (its domain, if it has one), as does every email to a family member.
 - **Welcome, confirmation, and request emails** always use the family's own name and address.
 
 The unsubscribe links in an email use the same domain as its other links. An email never says which group someone is in.

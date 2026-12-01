@@ -1,7 +1,8 @@
 import { requestSignInLink } from "./auth.js";
 import type { Db } from "./db.js";
-import { appUrl, inviteRequestEmail, type SendEmail, type SendEmails } from "./email.js";
+import { inviteRequestEmail, type SendEmail, type SendEmails } from "./email.js";
 import { RequestError } from "./errors.js";
+import { familyBase } from "./familyDomain.js";
 import { validNameAndEmail } from "./families.js";
 import type { Client } from "./gate.js";
 import type { Family, Person } from "./generated/prisma/client.js";
@@ -84,7 +85,8 @@ export async function notifyInviteRequest(db: Db, sendMany: SendEmails, family: 
     where: { familyId: family.id, role: "family", isAdmin: true, removedAt: null, email: { not: null }, notificationsOn: true },
     select: { email: true, unsubscribeToken: true },
   });
-  const base = `${appUrl()}/f/${family.slug}`;
+  const site = familyBase(family);
+  const base = `${site}/f/${family.slug}`;
   await sendMany(
     members.flatMap(({ email, unsubscribeToken }) =>
       email
@@ -92,7 +94,7 @@ export async function notifyInviteRequest(db: Db, sendMany: SendEmails, family: 
             inviteRequestEmail(email, family.displayName, {
               peoplePage: `${base}/people`,
               unsubscribePage: `${base}/unsubscribe#token=${unsubscribeToken}`,
-              oneClickUnsubscribe: `${appUrl()}/api/f/${family.slug}/unsubscribe?token=${unsubscribeToken}`,
+              oneClickUnsubscribe: `${site}/api/f/${family.slug}/unsubscribe?token=${unsubscribeToken}`,
             }),
           ]
         : [],

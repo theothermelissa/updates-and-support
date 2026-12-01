@@ -8,7 +8,8 @@ import {
   spendLink,
 } from "./auth.js";
 import type { Db } from "./db.js";
-import { appUrl, verificationEmail, type SendEmail } from "./email.js";
+import { verificationEmail, type SendEmail } from "./email.js";
+import { familyBase } from "./familyDomain.js";
 import { RequestError } from "./errors.js";
 import { familyHomePath, validNameAndEmail } from "./families.js";
 import type { Family, Person, Prisma } from "./generated/prisma/client.js";
@@ -33,11 +34,11 @@ export type GateResult =
 // address and home its home page's path, so a page reached elsewhere can move to where it lives.
 // An invite-only family has no question.
 // On a View's domain it shows the View's name and color, and the home page is the root.
-export function gateInfo(family: Family, view: View | null = null) {
+export function gateInfo(family: Family, view: View | null = null, atRoot = view !== null) {
   return {
     displayName: view?.name ?? family.displayName,
     slug: family.slug,
-    home: view ? "/" : familyHomePath(family.slug),
+    home: atRoot ? "/" : familyHomePath(family.slug),
     inviteOnly: family.inviteOnly,
     ...(family.inviteOnly ? {} : { question: family.question }),
     ...(view ? { view: true, accent: view.accent } : {}),
@@ -159,7 +160,7 @@ export async function addEmail(
 
   // The email is added either way; a failed email only delays verification, which signing
   // in by email also does.
-  const link = `${appUrl()}/f/${family.slug}/verify#token=${verification.token}`;
+  const link = `${familyBase(family)}/f/${family.slug}/verify#token=${verification.token}`;
   try {
     await send(verificationEmail(email, family.displayName, link));
   } catch (err) {

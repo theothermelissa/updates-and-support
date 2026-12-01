@@ -15,6 +15,7 @@
     "db:deploy": "prisma migrate deploy",
     "family:create": "tsx scripts/create-family.ts",
     "family:rename": "tsx scripts/rename-family.ts",
+    "family:domain": "tsx scripts/set-family-domain.ts",
     "email:test": "tsx scripts/send-test-email.ts",
     "start": "vercel dev",
     "vercel-build": "prisma generate && prisma migrate deploy && vite build",

@@ -7,7 +7,8 @@ import { getDb } from "../server/db.js";
 import { sendEmails } from "../server/email.js";
 import { sendVerifications, unverifiedSupporters } from "../server/notifications.js";
 
-// Links always point at production; the local APP_URL is localhost.
+// Links point at production, except for a family with a domain of its own, whose links use it;
+// the local APP_URL is localhost.
 const PRODUCTION_URL = "https://orbul.com";
 
 async function main() {
@@ -19,7 +20,7 @@ async function main() {
   if (!process.env.RESEND_API_KEY) console.log("RESEND_API_KEY isn't set, so emails will only be printed.");
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question(`Email each of them a verification link to ${PRODUCTION_URL}? (yes/no) `);
+  const answer = await rl.question(`Email each of them a verification link (to ${PRODUCTION_URL}, or to the family's own domain)? (yes/no) `);
   rl.close();
   if (answer.trim().toLowerCase() !== "yes") {
     console.log("Nothing sent.");

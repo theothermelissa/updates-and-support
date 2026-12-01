@@ -1,9 +1,9 @@
 import { canSeeUpdate } from "./audience.js";
 import { newVerificationLink } from "./auth.js";
 import type { Db } from "./db.js";
-import { appUrl, notificationEmail, verificationEmail, type SendEmails } from "./email.js";
+import { notificationEmail, verificationEmail, type SendEmails } from "./email.js";
 import { RequestError } from "./errors.js";
-import { familyHomePath } from "./families.js";
+import { familyBase, familyHome } from "./familyDomain.js";
 import type { Audience, Person } from "./generated/prisma/client.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,14 +51,14 @@ export async function notifyNewUpdate(db: Db, send: SendEmails, updateId: string
       if (!email) return [];
       // A supporter in a View's group, where this update shows, hears from that View.
       const view = views.get(id);
-      const site = view ? `https://${view.domain}` : appUrl();
+      const site = view ? `https://${view.domain}` : familyBase(family);
       return [
         notificationEmail(
           email,
           view?.name ?? family.displayName,
           photos,
           {
-            site: view ? site : `${appUrl()}${familyHomePath(family.slug)}`,
+            site: view ? site : familyHome(family),
             unsubscribePage: `${site}/f/${family.slug}/unsubscribe#token=${unsubscribeToken}`,
             oneClickUnsubscribe: `${site}/api/f/${family.slug}/unsubscribe?token=${unsubscribeToken}`,
           },
@@ -135,7 +135,8 @@ export function unverifiedSupporters(db: Db) {
   });
 }
 
-// Creates a verification link for each person and emails it, with links on siteUrl.
+// Creates a verification link for each person and emails it, with links on the family's domain
+// when it has one, otherwise on siteUrl.
 export async function sendVerifications(
   db: Db,
   send: SendEmails,
@@ -147,7 +148,7 @@ export async function sendVerifications(
     if (!person.email) continue;
     const link = newVerificationLink();
     await db.magicLink.create({ data: { personId: person.id, ...link.data } });
-    const url = `${siteUrl}/f/${person.family.slug}/verify#token=${link.token}`;
+    const url = `${person.family.domain ? familyBase(person.family) : siteUrl}/f/${person.family.slug}/verify#token=${link.token}`;
     emails.push(verificationEmail(person.email, person.family.displayName, url));
   }
   await send(emails);
