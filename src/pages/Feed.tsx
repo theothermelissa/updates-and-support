@@ -2,7 +2,7 @@ import { MessageSquareHeartIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Confirm, ErrorMessage } from "@/components/page";
 import { EmptyNoteButton, NoteCard, NoteDialog, type NoteDraft } from "@/components/notes";
-import { PostSettings } from "@/components/postSettings";
+import { PostSettings, type CreateGroup } from "@/components/postSettings";
 import { ReactionControls } from "@/components/reactions";
 import { VideoCapture, VideoPlayer, type Playable } from "@/components/video";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -85,6 +85,8 @@ export function Feed(props: {
   inviteOnly: boolean;
   // An admin of a family with public updates on, who may choose Public.
   offerPublic: boolean;
+  // An admin, who may create a group from Post settings.
+  canCreateGroup: boolean;
   name: string | null;
   onNamed: (name: string) => void;
   onSignedOut: () => void;
@@ -175,6 +177,19 @@ export function Feed(props: {
     return true;
   }
 
+  // Creates a group from Post settings. Returns it, or the error to show beside the box.
+  async function createGroup(name: string): Promise<{ group: Group } | { error: string }> {
+    const { status, data } = await api<{ group?: Group; error?: string }>(slug, "groups", {
+      method: "POST",
+      body: { name },
+    });
+    if (status >= 300 || !data.group) return { error: data?.error ?? "Something went wrong. Please try again." };
+    const group = data.group;
+    setGroups((current) => [...current, group].sort((a, b) => a.name.localeCompare(b.name)));
+    load();
+    return { group };
+  }
+
   // Returns an error for the dialog to show, or null once the note is saved.
   async function leaveNote(updateId: string, draft: NoteDraft): Promise<string | null> {
     const { status, data } = await api<{ name?: string; error?: string }>(slug, "notes", {
@@ -198,6 +213,7 @@ export function Feed(props: {
             groups={groups}
             inviteOnly={props.inviteOnly}
             offerPublic={props.offerPublic}
+            onCreateGroup={props.canCreateGroup ? createGroup : undefined}
             onPost={(body, settings) => change("updates", "POST", { ...body, ...settings }, true)}
           />
         </div>
@@ -221,6 +237,7 @@ export function Feed(props: {
           groups={groups}
           inviteOnly={props.inviteOnly}
           offerPublic={props.offerPublic}
+          onCreateGroup={props.canCreateGroup ? createGroup : undefined}
           onEdit={(content, reactions, allowNotes, audience, postedAt, photoDates) =>
             change(`updates/${update.id}`, "PATCH", {
               content,
@@ -251,6 +268,7 @@ function PostForm({
   groups,
   inviteOnly,
   offerPublic,
+  onCreateGroup,
   onPost,
 }: {
   slug: string;
@@ -259,6 +277,7 @@ function PostForm({
   groups: Group[];
   inviteOnly: boolean;
   offerPublic: boolean;
+  onCreateGroup?: CreateGroup;
   onPost: (body: { content?: unknown; video?: string }, settings: PostSettingsValues) => Promise<boolean>;
 }) {
   const [mode, setMode] = useState<"write" | "video">("write");
@@ -414,6 +433,7 @@ function PostForm({
               setAudience(next);
             }}
             offerPublic={offerPublic && mode === "write"}
+            onCreateGroup={onCreateGroup}
             publicAck={{ checked: understood, onChange: setUnderstood }}
             notify={notify}
             onNotify={setNotify}
@@ -455,6 +475,7 @@ function UpdateItem(props: {
   groups: Group[];
   inviteOnly: boolean;
   offerPublic: boolean;
+  onCreateGroup?: CreateGroup;
   // audience and postedAt: undefined when they didn't change.
   onEdit: (
     content: unknown,
@@ -551,6 +572,7 @@ function UpdateItem(props: {
                   setAudience(next);
                 }}
                 offerPublic={props.offerPublic}
+                onCreateGroup={props.onCreateGroup}
                 publicAck={startAudience.mode === "public" ? undefined : { checked: understood, onChange: setUnderstood }}
                 reactions={reactions}
                 onReactions={setReactions}

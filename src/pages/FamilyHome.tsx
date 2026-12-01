@@ -48,6 +48,7 @@ export function FamilyHome({ slug, me, setMe, reloadMe, onSignedOut }: FamilyPag
         photos={me.family.photos}
         inviteOnly={me.family.inviteOnly}
         offerPublic={me.person.role === "family" && me.person.isAdmin && me.family.publicUpdates === true}
+        canCreateGroup={me.person.role === "family" && me.person.isAdmin}
         name={me.person.name}
         onNamed={(name) => setMe({ ...me, person: { ...me.person, name } })}
         onSignedOut={onSignedOut}

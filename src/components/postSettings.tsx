@@ -20,6 +20,9 @@ import { TRAY } from "@/components/reactions";
 import type { AudienceChoice, Group } from "../audience.js";
 import { inCatalogOrder, isUsual, MAX_REACTIONS, reactionFor, REACTIONS, USUAL_REACTIONS } from "../lib/reactionCatalog.js";
 
+// Creates a group by name, for an admin; resolves to the group or the error to show.
+export type CreateGroup = (name: string) => Promise<{ group: Group } | { error: string }>;
+
 // A button showing an update's settings as icons, which opens them below it.
 // Closed when it mounts; the form remounts it (with a new key) to start fresh. Without
 // onNotify, as when editing, it has no notify setting. "Who can see this" shows once the family
@@ -33,6 +36,8 @@ export function PostSettings(props: {
   audience?: AudienceChoice;
   onAudience?: (audience: AudienceChoice) => void;
   offerPublic?: boolean;
+  // Given to admins, who may create a group from "Who can see this", even before the family has one.
+  onCreateGroup?: CreateGroup;
   publicAck?: { checked: boolean; onChange: (checked: boolean) => void };
   notify?: boolean;
   onNotify?: (notify: boolean) => void;
@@ -55,7 +60,11 @@ export function PostSettings(props: {
   const inviteOnly = props.inviteOnly ?? false;
   const choosingAudience =
     audience !== undefined &&
-    (inviteOnly || groups.length > 0 || audience.mode !== "everyone" || props.offerPublic === true);
+    (inviteOnly ||
+      groups.length > 0 ||
+      audience.mode !== "everyone" ||
+      props.offerPublic === true ||
+      props.onCreateGroup !== undefined);
   const toGroups = choosingAudience && audience.mode === "groups";
   const toFamily = choosingAudience && audience.mode === "family";
   // An invite-only family can always choose Family members only. Elsewhere it stays a choice
@@ -113,6 +122,7 @@ export function PostSettings(props: {
               offerFamily={offerFamily}
               familyFirst={inviteOnly}
               offerPublic={props.offerPublic === true}
+              onCreateGroup={props.onCreateGroup}
               publicAck={props.publicAck}
               disabled={disabled}
             />
@@ -202,6 +212,68 @@ function PostedDate(props: PostedDateProps & { disabled?: boolean }) {
   );
 }
 
+const MAX_GROUP_NAME = 50;
+
+// "New group": a name and an Add button, with Enter doing the same. Not a form, since Post settings
+// sits inside the post form. The new group is checked, and a note says nobody is in it yet.
+function NewGroup(props: {
+  onCreate: CreateGroup;
+  onCreated: (group: Group) => void;
+  disabled?: boolean;
+}) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState("");
+
+  async function add() {
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setError("");
+    setCreated("");
+    const result = await props.onCreate(name);
+    setBusy(false);
+    if ("error" in result) return setError(result.error);
+    props.onCreated(result.group);
+    setCreated(result.group.name);
+    setName("");
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <Input
+          aria-label="New group"
+          placeholder="New group"
+          value={name}
+          maxLength={MAX_GROUP_NAME}
+          disabled={props.disabled}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            add();
+          }}
+        />
+        <Button type="button" variant="outline" disabled={props.disabled || busy || !name.trim()} onClick={add}>
+          Add
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {created && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Nobody is in {created} yet. Add supporters on the People page; until then only family members can see updates
+          shared with it.
+        </p>
+      )}
+    </div>
+  );
+}
+
 const AUDIENCE_LABELS = {
   everyone: "Everyone",
   groups: "Only some groups",
@@ -219,6 +291,7 @@ function AudienceChooser(props: {
   offerFamily: boolean;
   familyFirst: boolean;
   offerPublic: boolean;
+  onCreateGroup?: CreateGroup;
   publicAck?: { checked: boolean; onChange: (checked: boolean) => void };
   disabled?: boolean;
 }) {
@@ -245,7 +318,7 @@ function AudienceChooser(props: {
         Everyone
       </Label>
       {props.familyFirst && family}
-      {groups.length > 0 && (
+      {(groups.length > 0 || props.onCreateGroup) && (
         <Label>
           <Radio name={name} checked={audience.mode === "groups"} onChange={() => choose("groups")} disabled={disabled} />
           Only these groups
@@ -263,6 +336,13 @@ function AudienceChooser(props: {
               <span className="min-w-0 break-words">{g.name}</span>
             </Label>
           ))}
+          {props.onCreateGroup && (
+            <NewGroup
+              onCreate={props.onCreateGroup}
+              onCreated={(g) => onAudience({ ...audience, ids: [...audience.ids, g.id] })}
+              disabled={disabled}
+            />
+          )}
         </div>
       )}
       {!props.familyFirst && family}
