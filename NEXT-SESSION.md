@@ -2,6 +2,11 @@
 
 Deferred ideas and follow-ups, highest priority first. Claude maintains this list; see "The next-session backlog" in `CLAUDE.md`.
 
+## Next feature
+
+- **2026-11-30** — Self-serve family signup, replacing the `family:create` script.
+  Decided with Melissa; its spec is written once the "add a View's domain from the People page" change has merged, since the spec stays one feature ahead. A visitor gives a family name and an email at a separate `/start` page that no family links to, and a link sent to that email creates the family only when opened (nothing is stored before). Limits per email, per network, and overall. Only invite-only families, so the community-question mode stays operator-only. New families start with photos and videos on. Before it ships: a privacy policy and terms drafted, an operator way to delete a family (including its Cloudinary files), and families created this way can't add View domains until the operator turns that on, so strangers can't claim hostnames that reach the site. Also decide what `/start` shows beside the form, and whether it replaces the "simple page for `/`" idea below.
+
 ## Views (next features, in order)
 
 Decided with Melissa for her own family's site; each becomes its own spec, plan, and PR after group management ships. The existing family's site keeps its community question and sees none of this.
@@ -14,6 +19,10 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
   Melissa's idea while deciding per-group notes: choose to leave all earlier posts as Everyone, share them with the new group, or make them Family members only. It rewrites every post's audience in bulk, and a video update can't be edited (see `spec/updates.md`), so decide how videos are handled and whether the change is undoable. Until it exists, creating a group leaves earlier posts as Everyone.
 - **2026-11-24** — Follow-ups cut from notes and reactions per group.
   A note's audience can't be changed after it's left; supporters aren't told who sees their notes; no admin preview of who sees what; family notes can't be aimed at individual groups; the reader's peer set is loaded on every notes or reactions request, so revisit it if feed polling shows load. Add whichever real use shows to be missing.
+- **2026-11-30** — Give the operator a way to free a domain a family's admin claimed.
+  Admins add and remove their own groups' domains, and the operator scripts are gone, so a domain claimed by mistake or squatted can be freed only by that family's admin or with SQL. Worth an operator-only path if self-serve signup arrives.
+- **2026-11-30** — Let the app add a View's domain to Vercel.
+  After an admin saves a domain, someone still adds it in Vercel's Domains settings and points DNS by hand. The Vercel API could do the first step and show DNS status, but needs an API token with team-level access stored in production, which is a lot of power for the app to hold. Decide if the saved effort is worth that before building it.
 - **2026-11-30** — Follow-ups cut from Views.
   A logo per View (needs a decision on where the image is hosted, since everything but photos and videos is served from the app's own domain); a "Request an invite" link on a View's domain that approves the person into that View's group (today the form isn't offered there). Add whichever real use shows to be missing. Don't attach the admin domain to the Vercel project until Views ships: `ROOT_FAMILY_SLUG` would show the existing family at its root.
 

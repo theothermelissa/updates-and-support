@@ -13,7 +13,7 @@ import { ACCENT_COLORS } from "../lib/accent.js";
 // The People page's groups, as the server sends them to family members only.
 export type GroupMember = { id: string; name: string; email: string; emailVerified: boolean; removed: boolean };
 // onlyHere: how many updates are shared with this group and no other.
-// domain, viewName, accentColor: the group's View, when the operator has given it a domain.
+// domain, viewName, accentColor: the group's View, when an admin has given it a domain.
 export type PeopleGroup = {
   id: string;
   name: string;
@@ -39,11 +39,13 @@ export function Groups({
   slug,
   groups,
   supporters,
+  inviteOnly,
   reload,
 }: {
   slug: string;
   groups: PeopleGroup[];
   supporters: Candidate[];
+  inviteOnly: boolean;
   reload: () => Promise<void>;
 }) {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -79,9 +81,11 @@ export function Groups({
         groups.map((g) => (
           <GroupCard
             key={g.id}
+            slug={slug}
             group={g}
             others={groups.filter((o) => o.id !== g.id)}
             candidates={supporters.filter((s) => !g.members.some((m) => m.id === s.id))}
+            inviteOnly={inviteOnly}
             change={(body, done) => change(`groups/${g.id}`, "PATCH", body, done)}
             onDelete={(moveTo) => change(`groups/${g.id}`, "DELETE", { moveTo }, `Deleted ${g.name}.`)}
             reload={reload}
@@ -121,16 +125,20 @@ function CreateGroup({ onCreate }: { onCreate: (name: string) => Promise<boolean
 }
 
 function GroupCard({
+  slug,
   group,
   others,
   candidates,
+  inviteOnly,
   change,
   onDelete,
   reload,
 }: {
+  slug: string;
   group: PeopleGroup;
   others: PeopleGroup[];
   candidates: Candidate[];
+  inviteOnly: boolean;
   change: (body: unknown, done?: string) => Promise<boolean>;
   onDelete: (moveTo: string[]) => Promise<boolean>;
   reload: () => Promise<void>;
@@ -209,7 +217,19 @@ function GroupCard({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {group.domain && <ViewSettings group={group} domain={group.domain} busy={busy} save={(view) => run(() => change({ view }, `Saved the look for ${group.name}.`))} />}
+        {group.domain ? (
+          <ViewSettings
+            // A new domain starts from a fresh look, as the server clears it.
+            key={group.domain}
+            group={group}
+            domain={group.domain}
+            busy={busy}
+            save={(view) => run(() => change({ view }, `Saved the look for ${group.name}.`))}
+            remove={() => change({ domain: null }, `Removed the domain from ${group.name}.`)}
+          />
+        ) : (
+          inviteOnly && <AddDomain slug={slug} group={group} reload={reload} />
+        )}
         {group.members.length === 0 ? (
           <p className="text-muted-foreground">No members yet.</p>
         ) : (
@@ -322,20 +342,66 @@ function GroupCard({
   );
 }
 
-// The name and accent color shown on a View's domain. The domain itself is the operator's to change.
+// A group without a domain: a box for one, which the server cleans. A problem shows under the box
+// with the text still in it. Changing a domain means removing it and adding the new one.
+function AddDomain({ slug, group, reload }: { slug: string; group: PeopleGroup; reload: () => Promise<void> }) {
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { status, data } = await api<{ error?: string }>(slug, `groups/${group.id}`, {
+      method: "PATCH",
+      body: { domain: text },
+    });
+    if (status < 300) {
+      setText("");
+      setProblem(null);
+    } else setProblem(data?.error ?? "Something went wrong. Please try again.");
+    await reload();
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-lg border p-3">
+      <Field label="Give this group its own domain">
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="updates.example.org"
+          maxLength={300}
+          required
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      </Field>
+      {problem && <ErrorMessage>{problem}</ErrorMessage>}
+      <Button disabled={busy}>Add domain</Button>
+    </form>
+  );
+}
+
+// The name and accent color shown on a View's domain, and removing the domain.
 function ViewSettings({
   group,
   domain,
   busy,
   save,
+  remove,
 }: {
   group: PeopleGroup;
   domain: string;
   busy: boolean;
   save: (view: { name: string; accent: string | null }) => Promise<unknown>;
+  remove: () => Promise<boolean>;
 }) {
   const [name, setName] = useState(group.viewName ?? "");
   const [accent, setAccent] = useState<string | null>(group.accentColor);
+  const [removing, setRemoving] = useState(false);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -371,7 +437,34 @@ function ViewSettings({
           ))}
         </div>
       </div>
-      <Button disabled={busy}>Save look</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy}>Save look</Button>
+        <Button type="button" variant="outline" disabled={busy || removing} onClick={() => setRemoving(true)}>
+          Remove domain
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        This works once the domain is also added in Vercel (Settings → Domains) and its DNS has a CNAME to
+        cname.vercel-dns.com.
+      </p>
+      {removing && (
+        <Confirm
+          yes="Yes, remove"
+          disabled={removeBusy}
+          onYes={async () => {
+            setRemoveBusy(true);
+            await remove();
+            setRemoveBusy(false);
+            setRemoving(false);
+          }}
+          onCancel={() => setRemoving(false)}
+        >
+          <p>
+            Remove {domain}? It stops working at once, and the View's name and color are cleared. It stays in
+            Vercel until you remove it there.
+          </p>
+        </Confirm>
+      )}
     </form>
   );
 }

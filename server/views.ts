@@ -3,7 +3,6 @@ import { isAccentKey } from "../src/lib/accent.js";
 import type { Db } from "./db.js";
 import { appUrl } from "./email.js";
 import { RequestError } from "./errors.js";
-import { findFamilyBySlug } from "./families.js";
 import type { Person } from "./generated/prisma/client.js";
 import { requireAdmin } from "./people.js";
 
@@ -31,8 +30,8 @@ export function hostOf(req: Pick<VercelRequest, "headers">): string {
   return value.trim().toLowerCase().replace(/:\d+$/, "");
 }
 
-// A domain as the operator types it: a lowercase hostname with at least two labels, no scheme,
-// path, port, or trailing dot, and not an IP address.
+// A domain as stored: a lowercase hostname with at least two labels, no scheme, path, port, or
+// trailing dot, and not an IP address. The message never includes the input.
 export function normalizeDomain(input: string): string {
   const domain = input.trim().toLowerCase();
   const labels = domain.split(".");
@@ -41,8 +40,51 @@ export function normalizeDomain(input: string): string {
     labels.length >= 2 &&
     labels.every((label) => LABEL.test(label)) &&
     !/^\d+$/.test(labels[labels.length - 1] ?? "");
-  if (!valid) throw new Error(`Not a valid domain: "${input}". Use a hostname such as updates.example.org.`);
+  if (!valid) {
+    throw new RequestError(
+      400,
+      "That doesn't look like a domain. Use a name such as updates.example.org (for a name with accents, use its xn-- form).",
+    );
+  }
   return domain;
+}
+
+const MAX_DOMAIN_INPUT = 300;
+
+// Whatever an admin pasted, cleaned down to a domain: capitals, spaces, a scheme, a path, query,
+// or #, a login, a port, and trailing dots are dropped. Then it must be a valid domain.
+export function cleanDomainInput(raw: unknown): string {
+  if (typeof raw !== "string") throw new RequestError(400, "Expected a domain");
+  if (raw.length > MAX_DOMAIN_INPUT) throw new RequestError(400, "That domain is too long.");
+  const host = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:[a-z][a-z0-9+.-]*:)?\/\//, "")
+    .replace(/[/?#].*$/s, "")
+    .replace(/^.*@/s, "")
+    .replace(/:\d*$/, "")
+    .replace(/\.+$/, "");
+  return normalizeDomain(host);
+}
+
+// The hosts that are the site itself, which no View may take: it would turn the whole site into a
+// View and lock family members out. Hosts that can't be read are skipped.
+export function siteHosts(): Set<string> {
+  const hosts = new Set<string>();
+  const add = (value: string | undefined) => {
+    if (!value) return;
+    try {
+      hosts.add(new URL(value.includes("://") ? value : `https://${value}`).hostname.toLowerCase().replace(/\.+$/, ""));
+    } catch {
+      // not a host; nothing to refuse
+    }
+  };
+  add(appUrl());
+  for (const host of [...hosts]) hosts.add(host.startsWith("www.") ? host.slice(4) : `www.${host}`);
+  add(process.env.VERCEL_URL);
+  add(process.env.VERCEL_BRANCH_URL);
+  add(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  return hosts;
 }
 
 // The View whose domain this is, or null for any other host, which behaves as the site always
@@ -62,51 +104,54 @@ export function lookOf(family: { displayName: string }, view: View | null) {
   return { displayName: view?.name ?? family.displayName, accent: view?.accent ?? null };
 }
 
-// Operator: gives a family's group a domain, making it a View. Refuses a family that isn't
-// invite-only, a group that already has a domain, a domain already attached, and the site's own
-// host, which would turn the whole site into a View and lock family members out.
-export async function attachDomain(db: Db, input: { slug: string; groupName: string; domain: string }) {
-  const domain = normalizeDomain(input.domain);
-  if (domain === new URL(appUrl()).hostname) throw new Error("That is the site's own address.");
-  const family = await findFamilyBySlug(db, input.slug);
-  if (!family) throw new Error(`No family at /f/${input.slug}.`);
-  if (!family.inviteOnly) throw new Error("Only an invite-only family can have Views.");
-  const group = await db.group.findFirst({
-    where: { familyId: family.id, name: { equals: input.groupName.trim(), mode: "insensitive" } },
-  });
-  if (!group) throw new Error(`${family.displayName} has no group called "${input.groupName}".`);
-  if (group.domain) throw new Error(`${group.name} already has the domain ${group.domain}. Detach it first.`);
+// A domain another group has. The same words whoever has it, so this never says whether another
+// family uses it.
+const DOMAIN_UNAVAILABLE = "That domain can't be used.";
+// The site's own hosts aren't secret, so refusing one says plainly why.
+const SITE_OWN_ADDRESS = "That's this site's own address.";
+
+// An admin gives their family's group a domain, making it a View. Refuses a family that isn't
+// invite-only, a group that already has a domain, a domain another group has, and the site's own
+// host. A taken domain gets the same reply whoever has it, so it never says whether another family
+// has one; the site's own host says so plainly. Returns the stored domain.
+export async function attachDomain(db: Db, person: Person, groupId: string, input: unknown): Promise<string> {
+  requireAdmin(person);
+  const domain = cleanDomainInput(input);
+  if (siteHosts().has(domain)) throw new RequestError(400, SITE_OWN_ADDRESS);
+  const family = await db.family.findUniqueOrThrow({ where: { id: person.familyId } });
+  if (!family.inviteOnly) throw new RequestError(403, "Only an invite-only family can have Views.");
+  let count: number;
   try {
-    const attached = await db.group.updateMany({
-      where: { id: group.id, domain: null },
-      data: { domain, domainAttachedAt: new Date() },
-    });
-    if (attached.count !== 1) throw new Error(`${group.name} already has a domain.`);
+    // A name or color left by a concurrent change never carries over to a new domain.
+    ({ count } = await db.group.updateMany({
+      where: { id: groupId, familyId: person.familyId, domain: null },
+      data: { domain, domainAttachedAt: new Date(), viewName: null, accentColor: null },
+    }));
   } catch (err) {
-    if ((err as { code?: string }).code === "P2002") throw new Error("That domain is already attached to a group.");
+    if ((err as { code?: string }).code === "P2002") throw new RequestError(409, DOMAIN_UNAVAILABLE);
     throw err;
   }
-  return { family, group: { ...group, domain } };
+  if (count === 0) {
+    const group = await db.group.findFirst({ where: { id: groupId, familyId: person.familyId } });
+    if (!group) throw new RequestError(404, "Group not found");
+    throw new RequestError(409, "This group already has a domain. Remove it first.");
+  }
+  return domain;
 }
 
-// Operator: removes a group's domain, and its View name and color, so a later attach starts fresh.
-export async function detachDomain(db: Db, input: { slug: string; groupName: string }) {
-  const family = await findFamilyBySlug(db, input.slug);
-  if (!family) throw new Error(`No family at /f/${input.slug}.`);
-  const group = await db.group.findFirst({
-    where: { familyId: family.id, name: { equals: input.groupName.trim(), mode: "insensitive" } },
-  });
-  if (!group) throw new Error(`${family.displayName} has no group called "${input.groupName}".`);
-  if (!group.domain) throw new Error(`${group.name} has no domain.`);
-  await db.group.update({
-    where: { id: group.id },
+// An admin removes their family's group's domain, and its View name and color, so a later add
+// starts fresh. Works for any family, so a leftover domain can always be cleared.
+export async function detachDomain(db: Db, person: Person, groupId: string) {
+  requireAdmin(person);
+  const { count } = await db.group.updateMany({
+    where: { id: groupId, familyId: person.familyId },
     data: { domain: null, domainAttachedAt: null, viewName: null, accentColor: null },
   });
-  return { family, group, domain: group.domain };
+  if (count === 0) throw new RequestError(404, "Group not found");
 }
 
 // An admin setting the name and accent color shown on a View's domain. Only for that family's
-// own group, and only once the operator has attached a domain to it.
+// own group, and only once it has a domain.
 export async function setViewLook(db: Db, person: Person, groupId: string, input: { name?: unknown; accent?: unknown }) {
   requireAdmin(person);
   const name = parseViewName(input.name);
@@ -114,7 +159,12 @@ export async function setViewLook(db: Db, person: Person, groupId: string, input
   const group = await db.group.findFirst({ where: { id: groupId, familyId: person.familyId } });
   if (!group) throw new RequestError(404, "Group not found");
   if (!group.domain) throw new RequestError(409, "This group has no domain.");
-  await db.group.update({ where: { id: group.id }, data: { viewName: name, accentColor: accent } });
+  // The domain condition keeps a removal landing since the read from leaving a look on no domain.
+  const { count } = await db.group.updateMany({
+    where: { id: group.id, familyId: person.familyId, domain: { not: null } },
+    data: { viewName: name, accentColor: accent },
+  });
+  if (count === 0) throw new RequestError(409, "This group has no domain.");
 }
 
 function parseViewName(input: unknown): string | null {

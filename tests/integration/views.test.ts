@@ -93,10 +93,10 @@ async function setUp() {
   const neighbors = await makeGroup(db, family.id, "Neighbors", [gia.id, ivy.id]);
   const investors = await makeGroup(db, family.id, "Investors", [gia.id, hal.id]);
   const cousins = await makeGroup(db, family.id, "Cousins", [ivy.id]);
-  await makeGroup(db, okafor.id, "Friends");
-  await attachDomain(db, { slug: family.slug, groupName: "Neighbors", domain: NEIGHBORS });
-  await attachDomain(db, { slug: family.slug, groupName: "Investors", domain: INVESTORS });
-  await attachDomain(db, { slug: okafor.slug, groupName: "Friends", domain: "friends.example.org" });
+  const okaforFriends = await makeGroup(db, okafor.id, "Friends");
+  await attachDomain(db, ana, neighbors.id, NEIGHBORS);
+  await attachDomain(db, ana, investors.id, INVESTORS);
+  await attachDomain(db, chidi!, okaforFriends.id, "friends.example.org");
   await setViewLook(db, ana, neighbors.id, { name: "Rivera Updates for Friends", accent: "teal" });
 
   const post = async (body: string, audience: "everyone" | "public" | string[]) => {
@@ -117,7 +117,7 @@ async function setUp() {
     C: await post("Cousins news", [cousins.id]),
     F: await post("Family news", []),
   };
-  return { family, okafor, ana, ben, chidi: chidi!, gia, hal, ivy, neighbors, investors, cousins, updates };
+  return { family, okafor, okaforFriends, ana, ben, chidi: chidi!, gia, hal, ivy, neighbors, investors, cousins, updates };
 }
 
 type S = Awaited<ReturnType<typeof setUp>>;
@@ -477,34 +477,7 @@ describe("managing Views", () => {
   });
 });
 
-describe("the operator's domains", () => {
-  it("refuses a family that isn't invite-only", async () => {
-    const { family } = await makeFamily(db, "Open");
-    await makeGroup(db, family.id, "Friends");
-    await expect(attachDomain(db, { slug: family.slug, groupName: "Friends", domain: "open.example.org" })).rejects.toThrow(/invite-only/);
-  });
-
-  it("refuses a duplicate domain, a group that already has one, an unknown group, and a bad domain", async () => {
-    const s = await setUp();
-    await expect(attachDomain(db, { slug: s.family.slug, groupName: "Cousins", domain: NEIGHBORS })).rejects.toThrow(/already attached/);
-    await expect(attachDomain(db, { slug: s.family.slug, groupName: "Neighbors", domain: "other.example.org" })).rejects.toThrow(/Detach it first/);
-    await expect(attachDomain(db, { slug: s.family.slug, groupName: "Nobody", domain: "x.example.org" })).rejects.toThrow(/no group/);
-    await expect(attachDomain(db, { slug: s.family.slug, groupName: "Cousins", domain: "127.0.0.1" })).rejects.toThrow(/Not a valid domain/);
-    expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
-  });
-
-  it("refuses the site's own address", async () => {
-    const s = await setUp();
-    const saved = process.env.APP_URL;
-    process.env.APP_URL = "https://site.example.org";
-    try {
-      await expect(attachDomain(db, { slug: s.family.slug, groupName: "Cousins", domain: "Site.Example.org" })).rejects.toThrow(/site's own/);
-    } finally {
-      if (saved === undefined) delete process.env.APP_URL;
-      else process.env.APP_URL = saved;
-    }
-  });
-
+describe("a View's domain", () => {
   it("ignores a domain on a family that isn't invite-only, whatever the row says", async () => {
     const { family } = await makeFamily(db, "Open");
     const group = await makeGroup(db, family.id, "Friends");
@@ -515,17 +488,138 @@ describe("the operator's domains", () => {
     expect(gate.body.question).toBeTruthy();
   });
 
-  it("stops recognizing a domain once it is detached or its group is deleted", async () => {
+  it("is adopted from whatever an admin pastes, and returned cleaned", async () => {
+    const s = await setUp();
+    expect(await attachDomain(db, s.ana, s.cousins.id, " https://Cousins.Example.org./news/?a=1#x ")).toBe("cousins.example.org");
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).toMatchObject({ domain: "cousins.example.org" });
+    expect(await viewForHost(db, "cousins.example.org")).toMatchObject({ groupId: s.cousins.id });
+  });
+
+  it("is added and removed by an admin of that family only", async () => {
+    const s = await setUp();
+    const nia = await makeNonAdmin(db, s.family, "Nia");
+    for (const who of [nia, s.gia]) {
+      await expect(attachDomain(db, who, s.cousins.id, "cousins.example.org")).rejects.toMatchObject({ status: 403 });
+      await expect(detachDomain(db, who, s.neighbors.id)).rejects.toMatchObject({ status: 403 });
+    }
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).domain).toBe(NEIGHBORS);
+  });
+
+  it("can't be added to or removed from another family's group", async () => {
+    const s = await setUp();
+    // Chidi (Okafor's admin) can't give a Rivera group a domain, or take one away.
+    await expect(attachDomain(db, s.chidi, s.cousins.id, "cousins.example.org")).rejects.toMatchObject({ status: 404 });
+    await expect(detachDomain(db, s.chidi, s.neighbors.id)).rejects.toMatchObject({ status: 404 });
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).toMatchObject({ domain: NEIGHBORS, viewName: "Rivera Updates for Friends" });
+    expect(await viewForHost(db, NEIGHBORS)).not.toBeNull();
+  });
+
+  it("is only for an invite-only family, though a leftover one can be removed", async () => {
+    const { family, people: [ana] } = await makeFamily(db, "Open");
+    const group = await makeGroup(db, family.id, "Friends");
+    await expect(attachDomain(db, ana!, group.id, "open.example.org")).rejects.toMatchObject({ status: 403 });
+    expect((await db.group.findUniqueOrThrow({ where: { id: group.id } })).domain).toBeNull();
+    await db.group.update({ where: { id: group.id }, data: { domain: "open.example.org", viewName: "Old" } });
+    await detachDomain(db, ana!, group.id);
+    expect(await db.group.findUniqueOrThrow({ where: { id: group.id } })).toMatchObject({ domain: null, viewName: null });
+  });
+
+  it("is refused when the group has one already or another group has the domain", async () => {
+    const s = await setUp();
+    await expect(attachDomain(db, s.ana, s.neighbors.id, "other.example.org")).rejects.toMatchObject({ status: 409, message: /already has a domain/ });
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).domain).toBe(NEIGHBORS);
+    // Another group of this family, and another family's group, each have INVESTORS / friends.
+    await expect(attachDomain(db, s.ana, s.cousins.id, INVESTORS)).rejects.toMatchObject({ status: 409, message: "That domain can't be used." });
+    await expect(attachDomain(db, s.ana, s.cousins.id, "friends.example.org")).rejects.toMatchObject({ status: 409, message: "That domain can't be used." });
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.okaforFriends.id } })).domain).toBe("friends.example.org");
+  });
+
+  it("refuses the site's own address, in the forms an admin might type", async () => {
+    const s = await setUp();
+    const saved = { APP_URL: process.env.APP_URL, VERCEL_URL: process.env.VERCEL_URL, VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL };
+    process.env.APP_URL = "https://site.example.org";
+    process.env.VERCEL_URL = "app-abc123.vercel.app";
+    process.env.VERCEL_BRANCH_URL = "app-git-branch.vercel.app";
+    try {
+      for (const own of ["https://SITE.example.org.:443/x", "www.site.example.org", "app-abc123.vercel.app", "App-Git-Branch.vercel.app"]) {
+        await expect(attachDomain(db, s.ana, s.cousins.id, own), own).rejects.toMatchObject({ status: 400, message: "That's this site's own address." });
+      }
+      expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
+      // Any other *.vercel.app host is fine, so the project's own address can be used while testing.
+      await attachDomain(db, s.ana, s.cousins.id, "uas-demo.vercel.app");
+      expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBe("uas-demo.vercel.app");
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("is a 404 when the group was deleted meanwhile, and starts without a look left behind", async () => {
+    const s = await setUp();
+    await db.group.delete({ where: { id: s.cousins.id } });
+    await expect(attachDomain(db, s.ana, s.cousins.id, "cousins.example.org")).rejects.toMatchObject({ status: 404 });
+
+    // A look saved by a change that raced a removal never carries over to the next domain.
+    await db.group.update({ where: { id: s.neighbors.id }, data: { domain: null, domainAttachedAt: null } });
+    await attachDomain(db, s.ana, s.neighbors.id, "again.example.org");
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).toMatchObject({ domain: "again.example.org", viewName: null, accentColor: null });
+  });
+
+  it("is removed with its name and color, the domain stops being recognized, and removing again changes nothing", async () => {
     const s = await setUp();
     expect(await viewForHost(db, NEIGHBORS)).toMatchObject({ groupId: s.neighbors.id, name: "Rivera Updates for Friends" });
-    await detachDomain(db, { slug: s.family.slug, groupName: "neighbors" });
+    await detachDomain(db, s.ana, s.neighbors.id);
     expect(await viewForHost(db, NEIGHBORS)).toBeNull();
-    expect(await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).toMatchObject({ domain: null, viewName: null, accentColor: null });
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).toMatchObject({ domain: null, domainAttachedAt: null, viewName: null, accentColor: null });
     // Unrecognized, the host behaves as any other: a View's narrowing is gone.
     expect(await feed(s, NEIGHBORS, s.gia.id)).toEqual(["AB", "A", "B", "E", "P"].sort());
+    await detachDomain(db, s.ana, s.neighbors.id);
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.investors.id } })).toMatchObject({ domain: INVESTORS });
 
     await db.group.delete({ where: { id: s.investors.id } });
     expect(await viewForHost(db, INVESTORS)).toBeNull();
+  });
+
+  it("goes through the group's endpoint for admins only, with bad input refused", async () => {
+    const s = await setUp();
+    const send = async (token: string, body: unknown, id = s.cousins.id, host = MAIN) =>
+      call(groupHandler, { host, slug: s.family.slug, method: "PATCH", id, body, token });
+    const domainOf = async (id: string) => (await db.group.findUniqueOrThrow({ where: { id } })).domain;
+
+    expect((await send(await sessionFor(s.gia.id), { domain: "cousins.example.org" })).status).toBe(403);
+    expect((await send(await sessionFor(s.gia.id), { domain: null }, s.neighbors.id)).status).toBe(403);
+    expect(await domainOf(s.cousins.id)).toBeNull();
+    expect(await domainOf(s.neighbors.id)).toBe(NEIGHBORS);
+
+    const ana = await sessionFor(s.ana.id);
+    // A number or object is a bad request, never a removal.
+    expect((await send(ana, { domain: 5 }, s.neighbors.id)).status).toBe(400);
+    expect((await send(ana, { domain: {} }, s.neighbors.id)).status).toBe(400);
+    expect((await send(ana, { domain: "not a domain" })).status).toBe(400);
+    expect(await domainOf(s.neighbors.id)).toBe(NEIGHBORS);
+    expect(await domainOf(s.cousins.id)).toBeNull();
+
+    expect((await send(ana, { domain: "Cousins.Example.org" })).status).toBe(200);
+    expect(await domainOf(s.cousins.id)).toBe("cousins.example.org");
+    const { listAdminPeople } = await import("./fixtures.js");
+    expect((await listAdminPeople(db, s.ana)).groups.find((g) => g.id === s.cousins.id)).toMatchObject({ domain: "cousins.example.org" });
+    expect((await send(ana, { domain: null })).status).toBe(200);
+    expect(await domainOf(s.cousins.id)).toBeNull();
+  });
+
+  it("can't be changed from a View's own host, where a family member's session doesn't count", async () => {
+    const s = await setUp();
+    const ana = await sessionFor(s.ana.id);
+    const onView = (body: unknown, id: string) => call(groupHandler, { host: NEIGHBORS, slug: s.family.slug, method: "PATCH", id, body, token: ana });
+    expect((await onView({ domain: null }, s.neighbors.id)).status).toBe(401);
+    expect((await onView({ domain: "cousins.example.org" }, s.cousins.id)).status).toBe(401);
+    expect(await db.group.findUniqueOrThrow({ where: { id: s.neighbors.id } })).toMatchObject({ domain: NEIGHBORS });
+    expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
   });
 });
 

@@ -11,7 +11,7 @@ A family has:
 - a **community question** and one or more **accepted answers**, unless the family is invite-only (see "Invite-only families")
 - its family members, supporters, groups, and updates
 
-The operator creates a family with a script, giving the display name, whether the family is invite-only, the question and accepted answers (for a family that isn't), and the name and email of each family member (at least one). The script prints the family's address. Whether a family is invite-only is chosen only when it's created and never changes.
+The operator creates a family with a script, giving the display name, whether the family is invite-only, the question and accepted answers (for a family that isn't), and the name and email of each family member (at least one). The script prints the family's address. A family is invite-only from the day it's created, or becomes so later when one of its admins makes it so (see "Making a family invite-only"). It never goes back.
 
 The operator can rename a family with another script, giving a new display name, a new slug, or both.
 - A new slug is words of lowercase letters and numbers joined by single hyphens, such as `for-sam`, and no other family may have it.
@@ -42,6 +42,22 @@ An invite-only family has no community question and no anonymous readers. Every 
 - **The People page** has no community question section and no count of devices without a verified email. Removing a supporter's confirmation doesn't mention changing the answer, because removal alone keeps them out.
 - **Audiences.** An invite-only family always chooses who sees each update, including before it has any groups (see [updates.md](updates.md#audience)).
 - **Notifications.** An admin's notification checkbox covers requests to join too, and reads "Email me about new updates and requests to join" (see "Requesting an invite" and "Admins").
+
+### Making a family invite-only
+
+An admin of a family that has a community question can make it invite-only, once and for good. A family that is already invite-only can't be made one again, and no family can go back to a question.
+
+**Where.** The People page's **Make this family invite-only** section, after the community question's. It says: "Readers will no longer be able to get in by answering the question. Only people you've added can sign in, by email. This can't be undone." and, as that section does for a change of answers, how many devices are signed in without a verified email: "N devices will be signed out. Anyone on your list with an email can sign back in by email; anyone else needs to be added by email." Its **Make invite-only** button asks for an inline "Yes / Cancel" confirmation that repeats the count.
+
+**What it does**, in one step that takes the gate lock (see "Wrong-answer limits"):
+
+- The family becomes invite-only, and its question and accepted answers are deleted.
+- Every supporter in the family who doesn't have a verified email is signed out, including everyone reading without one, as changing the answers does (see "Changing the community question"). Supporters with a verified email and family members stay signed in.
+- Nothing else changes: its people, supporters, groups, updates and their audiences, notes, reactions, photos, videos, ways to help, and settings are as they were. An update shared with Everyone stays so, and now means every supporter the family has added. No emails are sent.
+
+**Afterward**, the family follows "Invite-only families": the signed-out page has the sign-in box and "Request an invite" in place of the question, and the server refuses every answer. A supporter who has an email on their record, verified or not, can get a sign-in link from the box at once, which verifies it as any magic link does. A reader who never gave an email can't sign in; they stay on the lists of reactions and notes they left, unnamed, and the family can add them by email as it would anyone. An answer given at the same moment as the change is either checked before it and signed out with everyone else, or refused.
+
+Only an admin of that family can do this; the server refuses anyone else, and refuses a family that is already invite-only.
 
 ### Requesting an invite
 
@@ -300,13 +316,15 @@ Only an admin of that family can create, rename, or delete a group, change its m
 
 ## Views
 
-A **View** is a group with its own front door: a domain of its own, such as `updates.example.org`, a name, and an accent color. A supporter who visits a View's domain sees the family's site under the View's name and color, narrowed to the updates shared with that View's group. Views exist only on invite-only families; a family without one sees nothing of them.
+A **View** is a group with its own front door: a domain of its own, such as `updates.example.org`, a name, and an accent color. An admin sets all three on the People page. A supporter who visits a View's domain sees the family's site under the View's name and color, narrowed to the updates shared with that View's group. Views exist only on invite-only families; a family without one sees nothing of them.
 
 ### Setting one up
 
-- **The operator attaches a domain** to one of a family's groups with a script (`view:attach`), giving the family's address, the group's name, and the domain, and removes it with `view:detach`. A domain is a lowercase hostname with no scheme, path, or port. A group has at most one, and no two groups share one. The script refuses a family that isn't invite-only, a domain already attached, a group that already has one, and the site's own address. The operator adds the domain to the hosting project by hand, and removes it there after detaching it. Real domains live only in the database and the hosting settings, never in this repository.
-- **Admins set a View's name and accent color** on the People page, in the Groups section, on any group that has a domain. They also see its domain there, which they can't change. A View's name is 1 to 100 characters; with none, the View uses the family's display name. The accent color is chosen from a fixed set of colors that all read clearly under white text, not typed in. The View's name is separate from the group's own name, since a supporter is never shown a group's name (see "Groups are invisible to supporters"), so the group can be named candidly.
-- **Deleting a group** deletes its View. Its domain stops being recognized at once, and the operator removes it from the hosting project.
+- **An admin gives a group a domain** on the People page, in the Groups section, of an invite-only family. A group without one shows **"Give this group its own domain"**: a box that takes whatever is pasted into it. The server cleans it: capitals, spaces, a scheme (`https://`), a path, query, or `#`, a port, and trailing slashes or dots are dropped, so `https://Updates.Example.org/news/` becomes `updates.example.org`. What remains must be a hostname with at least two labels that isn't an IP address. The card shows the cleaned domain once saved, and any problem appears under the box with the text still in it. A group has at most one domain, no two groups share one, a domain another group has is refused with "That domain can't be used.", which doesn't say whether another family has it, and the site's own addresses are refused with "That's this site's own address.", since those aren't secret. Changing a domain means removing it and adding the new one.
+- **Hosting is still by hand.** Saving doesn't make the domain work: it works once the domain has also been added to the hosting project and its DNS points there. The card says so, and names what to do: add it in Vercel's project settings (Domains), and point a CNAME at `cname.vercel-dns.com`. Until then, the domain shows nothing from this app.
+- **Removing a domain** asks for an inline "Yes / Cancel" confirmation, then clears the group's domain, name, and color, so the domain stops being recognized at once (see "Deleting a group"). It doesn't remove the domain from the hosting project.
+- **Admins set a View's name and accent color** in the same card, once the group has a domain. A View's name is 1 to 100 characters; with none, the View uses the family's display name. The accent color is chosen from a fixed set of colors that all read clearly under white text, not typed in. The View's name is separate from the group's own name, since a supporter is never shown a group's name (see "Groups are invisible to supporters"), so the group can be named candidly.
+- **Deleting a group** deletes its View. Its domain stops being recognized at once, and it should also be removed from the hosting project.
 
 ### What a visitor sees
 
@@ -331,7 +349,7 @@ The unsubscribe links in an email use the same domain as its other links. An ema
 
 ### Who may manage Views
 
-Only an admin of that family can set a View's name and color; the server refuses anyone else, and accepts only that family's own groups. Only the operator can attach or detach a domain.
+Only an admin of that family can add or remove a domain or set a View's name and color; the server refuses anyone else, and accepts only that family's own groups. It refuses adding a domain for a family that isn't invite-only; removing one always works.
 
 ## Reactions on notes
 
@@ -400,6 +418,8 @@ A family member who isn't an admin is not a lesser-trusted member: they see ever
 
 An invite-only family's welcome email signs in whoever uses its link, once, for 7 days. Forwarded in that week, it lets the recipient read as that supporter instead, until the family removes them. This trades a little safety for a single step, since many supporters are elderly; the 15-minute link from "Sign in by email" is the safer path after that.
 
+Making a family invite-only locks out, without notice, every reader who answered the question and never gave an email, since the app has no address for them. The family should tell its readers beforehand, or ask them to add an email through the feed's prompt, which verifies it once they confirm it. Supporters who gave an email without confirming it are signed out too, but can sign back in by email, and the family can see them in its list.
+
 Anyone who knows the answer can read without giving a name or email. The family sees how many devices are signed in without a verified email, but not who is behind them. If the number looks too high, or the family suspects the answer has spread, the fix is to change the answer, which signs all of them out.
 
 Supporters who give an email appear in the supporter list with the name and email they gave. When the family sees someone there they don't recognize, the fix is to remove that supporter **and** change the answer, because removal blocks only that email and the person could keep reading without one.
@@ -426,6 +446,6 @@ A video, on a note or an update, is shown through a link to Cloudinary that the 
 
 Anyone who knows the answer can leave a note signed with any name, including one that isn't theirs, such as "Mom," and changing their name shows that name on their earlier notes and reactions too. The family can delete any note. A note's author who never gave an email isn't in the supporter list and can't be removed one by one; if it keeps happening, the fix is to change the answer, which signs out everyone without a verified email.
 
-A View's domain narrows what's shown; it never grants access and isn't a wall between groups. A supporter in two groups who learns the other group's domain can read its updates there too, and on the family's own address they read everything their memberships grant. A domain also tells whoever visits it that the family exists, and its name and color tell them what the View is called, since its signed-out page is public. A hostname that points at the site but that no View claims serves the site's ordinary pages, so a detached domain should also be removed from the hosting project. Family members never sign in on a View's domain, so a domain someone else controls never sees a family member's session. If a domain's DNS goes through a proxying service, the service can read everything sent over it, so keep such records DNS-only.
+A View's domain narrows what's shown; it never grants access and isn't a wall between groups. A supporter in two groups who learns the other group's domain can read its updates there too, and on the family's own address they read everything their memberships grant. A domain also tells whoever visits it that the family exists, and its name and color tell them what the View is called, since its signed-out page is public. Any admin of an invite-only family can claim a hostname that already reaches the site, first come first served, which makes that hostname serve only their family. That is acceptable while the operator creates every family and knows its admins; self-serve signup would need the operator to approve domains. A hostname that points at the site but that no View claims serves the site's ordinary pages, so a removed domain should also be removed from the hosting project. Family members never sign in on a View's domain, so a domain someone else controls never sees a family member's session. If a domain's DNS goes through a proxying service, the service can read everything sent over it, so keep such records DNS-only.
 
 A family that turns on public updates lets anyone with its address read the updates it marks public, with no gate and no limit on how many people or how often. Its address is no longer a secret worth guarding: the address only has a random suffix to stop guessing, and a family that has published updates will likely share it. The signed-out page then shows that the family exists, that it posts, and when, to anyone who opens it. Pages stay `noindex` and `robots.txt` disallows crawling, which asks search engines to stay away but doesn't stop one that ignores it. Public updates can't be counted or limited per reader, since the readers aren't known. Making an update not public stops the server giving out its text and its photo links, but anyone who has read it may have copied it, and a photo link already given keeps working until the photo is deleted (see the stated limit on photos above). The count of reactions on a public update includes reactions from every signed-in reader, unnamed. A public update's photo link, like any photo link, contains the family's internal ID in its path; the ID grants nothing, since every page and request is addressed by the family's slug and checked against a session.
