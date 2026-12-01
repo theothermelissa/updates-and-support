@@ -545,7 +545,7 @@ describe("a View's domain", () => {
     process.env.VERCEL_BRANCH_URL = "app-git-branch.vercel.app";
     try {
       for (const own of ["https://SITE.example.org.:443/x", "www.site.example.org", "app-abc123.vercel.app", "App-Git-Branch.vercel.app"]) {
-        await expect(attachDomain(db, s.ana, s.cousins.id, own), own).rejects.toMatchObject({ status: 400, message: "That domain can't be used." });
+        await expect(attachDomain(db, s.ana, s.cousins.id, own), own).rejects.toMatchObject({ status: 400, message: "That's this site's own address." });
       }
       expect((await db.group.findUniqueOrThrow({ where: { id: s.cousins.id } })).domain).toBeNull();
       // Any other *.vercel.app host is fine, so the project's own address can be used while testing.
