@@ -33,10 +33,16 @@ export async function familyContext(
   const family = await findFamilyBySlug(db, slug);
   const host = hostOf(req);
   const domainFamily = await familyForHost(db, host);
-  const view = domainFamily ? null : await viewForHost(db, host);
+  const view = await viewForHost(db, host);
   // Compared by family, not by the slug in the URL, which may be an old address another family
-  // has taken over. Before the session cookie is read.
-  if (!family || (view && view.familyId !== family.id) || (domainFamily && domainFamily.id !== family.id)) {
+  // has taken over. Before the session cookie is read. A host that is somehow both a family's
+  // domain and a View's is served as neither.
+  if (
+    !family ||
+    (domainFamily && view) ||
+    (view && view.familyId !== family.id) ||
+    (domainFamily && domainFamily.id !== family.id)
+  ) {
     res.status(404).json({ error: "Not found" });
     return null;
   }

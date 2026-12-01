@@ -135,7 +135,8 @@ export function unverifiedSupporters(db: Db) {
   });
 }
 
-// Creates a verification link for each person and emails it, with links on siteUrl.
+// Creates a verification link for each person and emails it, with links on the family's domain
+// when it has one, otherwise on siteUrl.
 export async function sendVerifications(
   db: Db,
   send: SendEmails,
@@ -147,7 +148,7 @@ export async function sendVerifications(
     if (!person.email) continue;
     const link = newVerificationLink();
     await db.magicLink.create({ data: { personId: person.id, ...link.data } });
-    const url = `${siteUrl}/f/${person.family.slug}/verify#token=${link.token}`;
+    const url = `${person.family.domain ? familyBase(person.family) : siteUrl}/f/${person.family.slug}/verify#token=${link.token}`;
     emails.push(verificationEmail(person.email, person.family.displayName, url));
   }
   await send(emails);
