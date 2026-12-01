@@ -29,6 +29,7 @@ A person who is both a supporter and a family member of different families has a
 - Admins sort supporters into groups on the People page, and family members share an update with everyone (the default) or with one or more groups. Supporters never learn that groups, or updates outside their audience, exist. → [access.md](access.md#groups), [updates.md](updates.md#audience)
 - An admin can turn on public updates, and then choose "Public" for a text or photo update: anyone who visits the family's address reads it on the signed-out page, without signing in, as its text, photos, and an unnamed count of reactions, under the family's name and a banner the admin words. → [updates.md](updates.md#public-updates), [access.md](access.md#public-updates)
 - On an invite-only family, an admin can give a group its own domain on the People page, making it a View: supporters who visit that domain see the family's site under the View's name and accent color, narrowed to updates shared with Everyone, publicly, or with that group, and emails to them link to it. Family members never sign in there. → [access.md](access.md#views)
+- The operator can give a family a domain of its own that serves its whole site, family members included, beside its usual address; emails to its people link to it. → [access.md](access.md#family-domains)
 - Photos in updates, with optional captions, up to six per update, once the operator turns photos on; test sites can use grey placeholder photos instead. → [updates.md](updates.md#photos)
 - A family member can date an update to when its photos were taken, read from the photos on their device before upload, or from a video uploaded from their device, or to any date they choose; only that date is kept, not the photo's other embedded details. → [updates.md](updates.md#dating-an-update-from-its-photos), [videos](updates.md#dating-a-video)
 - A family member posts an update as a video of any length, up to 100 MB, with the same recorder as a video note. A video update has no text and can't be edited. → [updates.md](updates.md#video-updates)
@@ -46,6 +47,7 @@ A person who is both a supporter and a family member of different families has a
 These are planned but not yet specified. Each gets its own area spec when it becomes the next feature.
 
 - Self-serve family signup, replacing the operator script.
+- Paid tiers: a custom address path and a custom domain chosen by the family itself.
 - Export of a family's updates, so they never lose their journal if the app goes away.
 - For the wall of notes: unread markers, filtering by supporter and time, text search, and editing a note.
 - Supporters sharing contact details with each other, and reaching out for their own support.
