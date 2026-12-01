@@ -3,9 +3,10 @@ import { dropsAnAnswer } from "./answers.js";
 import { sharedOnlyWith } from "./audience.js";
 import { newSignInLink, newVerificationLink, signInLinkUrl, WELCOME_LINK_LIFETIME } from "./auth.js";
 import type { Db } from "./db.js";
-import { addedEmail, appUrl, invitedEmail, welcomeEmail, type SendEmail } from "./email.js";
+import { addedEmail, invitedEmail, welcomeEmail, type SendEmail } from "./email.js";
 import { RequestError } from "./errors.js";
-import { familyHomePath, validNameAndEmail } from "./families.js";
+import { familyBase, familyHome } from "./familyDomain.js";
+import { validNameAndEmail } from "./families.js";
 import { lockGate, QUEUE } from "./gate.js";
 import type { Family, Person, Prisma } from "./generated/prisma/client.js";
 
@@ -231,8 +232,8 @@ export async function addFamilyMember(
   try {
     await send(
       addedEmail(email, family.displayName, {
-        signIn: signInLinkUrl(family.slug, link.token),
-        signInPage: `${appUrl()}/f/${family.slug}/family`,
+        signIn: signInLinkUrl(family.slug, link.token, familyBase(family)),
+        signInPage: `${familyBase(family)}/f/${family.slug}/family`,
       }),
     );
   } catch (err) {
@@ -303,10 +304,10 @@ export async function sendSupporterWelcome(send: SendEmail, family: Family, emai
     await send(
       family.inviteOnly
         ? invitedEmail(email, family.displayName, {
-            signIn: signInLinkUrl(family.slug, token),
-            site: `${appUrl()}${familyHomePath(family.slug)}`,
+            signIn: signInLinkUrl(family.slug, token, familyBase(family)),
+            site: familyHome(family),
           })
-        : welcomeEmail(email, family.displayName, `${appUrl()}/f/${family.slug}/verify#token=${token}`),
+        : welcomeEmail(email, family.displayName, `${familyBase(family)}/f/${family.slug}/verify#token=${token}`),
     );
   } catch (err) {
     console.error(`Welcome email failed at ${family.slug}:`, err);

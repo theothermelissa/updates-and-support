@@ -1,5 +1,6 @@
 import type { Db } from "./db.js";
 import { appUrl, signInEmail, type SendEmail } from "./email.js";
+import { familyBase } from "./familyDomain.js";
 import { normalizeEmail } from "./families.js";
 import type { LinkPurpose, MagicLink, Person, Prisma } from "./generated/prisma/client.js";
 import { hashToken, newToken } from "./tokens.js";
@@ -44,7 +45,7 @@ export async function requestSignInLink(
     signInEmail(
       address,
       onView?.name ?? person.family.displayName,
-      signInLinkUrl(slug, link.token, onView ? `https://${onView.domain}` : appUrl()),
+      signInLinkUrl(slug, link.token, onView ? `https://${onView.domain}` : familyBase(person.family)),
     ),
   );
 }

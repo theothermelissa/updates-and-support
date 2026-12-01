@@ -39,6 +39,9 @@ model Family {
   // question (its question is empty and it has no accepted answers): supporters are added by a
   // family member and sign in by email.
   inviteOnly      Boolean  @default(false)
+  // A hostname of its own that serves the whole family (a lowercase hostname, set only by the
+  // operator); null for none. No hostname is both this and a group's domain.
+  domain          String?  @unique
   createdAt       DateTime @default(now())
 
   people       Person[]
