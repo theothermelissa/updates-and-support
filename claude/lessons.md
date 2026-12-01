@@ -183,3 +183,11 @@ A control added as another column of a table row can land off-screen on a phone,
 **Why:** the Admin switch on the People page's family-members table sat beyond the viewport at 360px, and only the browser pass showed it.
 
 **How to apply:** put a new per-row control in the first cell (stacked under the name), or confirm it's visible at 360px before calling the UI done.
+
+### A PR with a merge conflict never starts CI
+
+When no CI run appears for a pushed PR, check `mergeable_state` before waiting: `dirty` means a merge conflict, and GitHub doesn't run `pull_request` workflows on a conflicted PR.
+
+**Why:** on the family domains PR, `main` moved while the branch was open, and CI stayed absent for minutes with only Vercel's check showing.
+
+**How to apply:** `gh api repos/<owner>/<repo>/pulls/<n> --jq .mergeable_state`; on `dirty`, merge `main` into the branch (see "Merging `main` can delete the branch's plan") and push. A cloud session's work also meets `main`'s newest `CLAUDE.md` only at that merge, so re-read it then.
