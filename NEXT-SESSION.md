@@ -50,6 +50,8 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
 
 ## Features and fixes
 
+- **2026-12-01** — Add members to a new group from the post form.
+  A group created from Post settings starts empty, so only family members can see an update shared with it until an admin adds supporters on the People page; a note says so. An inline member picker would let an admin finish in one place. Cut for speed when creating a group from the post form shipped.
 - **2026-11-26** — Page through public updates, and let an admin preview the signed-out page.
   The signed-out page shows only the latest 20 public updates with no "more," and it loads once without refreshing. Admins check how it looks by opening a private window. Cut for speed when public updates shipped; add whichever real use shows to be missing.
 - **2026-11-26** — Let a family member set one photo's taken date by hand.
