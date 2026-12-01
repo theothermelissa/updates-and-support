@@ -280,7 +280,7 @@ A family can sort its supporters into **groups**, such as "Investors" or "Neighb
 
 The People page has a **Groups** section, after the supporter lists. Any admin can:
 
-- **create** a group by name. A name is 1 to 50 characters after trimming, and no two groups in a family share a name, ignoring capitals. A family can have at most 50 groups.
+- **create** a group by name, here or from "Who can see this" in Post settings (see [updates.md](updates.md#audience)). A name is 1 to 50 characters after trimming, and no two groups in a family share a name, ignoring capitals. A family can have at most 50 groups.
 - **rename** a group, under the same rules.
 - **add members**, picking from the family's listed supporters who aren't removed and aren't in the group yet. A supporter can be in any number of groups.
 - **remove a member** from a group, at once and without confirmation, since adding them back undoes it.
