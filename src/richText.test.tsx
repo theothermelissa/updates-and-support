@@ -49,10 +49,13 @@ it("draws a real photo full width, in a grey box until it loads", () => {
   const html = render(
     doc(
       { type: "photo", attrs: { caption: "At the <park>", publicId: "families/x/abc", url } },
+      { type: "paragraph", content: [text("Between")] },
       { type: "photo", attrs: { caption: "", publicId: "families/x/def", url: null } },
+      { type: "paragraph", content: [text("And")] },
       { type: "photo", attrs: { caption: "", url: "javascript:alert(1)" } },
     ),
   );
+  expect(html).not.toContain("carousel");
   expect(html).toContain(`src="${url}"`);
   expect(html).toContain('alt="Photo 1 of 3"');
   expect(html).toContain('loading="lazy"');
@@ -64,19 +67,80 @@ it("draws a real photo full width, in a grey box until it loads", () => {
   expect(html).not.toContain("javascript:");
 });
 
+const placeholderBox = '<div class="aspect-[4/3] w-full rounded-lg bg-muted" role="img" aria-label="Placeholder photo"></div>';
+
 it("draws a placeholder photo as a grey box, with its caption beneath when it has one", () => {
-  const box = '<div class="aspect-[4/3] w-full rounded-lg bg-muted" role="img" aria-label="Placeholder photo"></div>';
+  expect(render(doc({ type: "photo", attrs: { caption: "At the <park>", placeholder: true } }))).toBe(
+    `<figure class="space-y-2 whitespace-normal">${placeholderBox}<figcaption class="text-sm text-muted-foreground">At the &lt;park&gt;</figcaption></figure>`,
+  );
+  expect(render(doc({ type: "photo", attrs: { caption: "", placeholder: true } }))).toBe(
+    `<figure class="space-y-2 whitespace-normal">${placeholderBox}</figure>`,
+  );
+});
+
+it("draws photos in a row as one carousel, skipping blank paragraphs between and after them", () => {
+  const one = "https://res.cloudinary.com/demo/image/authenticated/s--aaaaaaaa--/families/x/one";
+  const two = "https://res.cloudinary.com/demo/image/authenticated/s--bbbbbbbb--/families/x/two";
+  const html = render(
+    doc(
+      { type: "photo", attrs: { caption: "", publicId: "families/x/one", url: one } },
+      { type: "paragraph" },
+      { type: "photo", attrs: { caption: "", publicId: "families/x/two", url: two } },
+      { type: "paragraph", content: [{ type: "hardBreak" }] },
+      { type: "photo", attrs: { caption: "", url: "javascript:alert(1)" } },
+      { type: "photo", attrs: { caption: "", publicId: "families/x/three", url: null } },
+      { type: "photo", attrs: { caption: "", placeholder: true } },
+      { type: "paragraph" },
+    ),
+  );
+  expect(html.match(/aria-roledescription="carousel"/g)).toHaveLength(1);
+  const first = html.indexOf('alt="Photo 1 of 5"');
+  expect(first).toBeGreaterThan(-1);
+  expect(html.indexOf('alt="Photo 2 of 5"')).toBeGreaterThan(first);
+  expect(html).toContain(`src="${one}"`);
+  expect(html).toContain(`src="${two}"`);
+  expect(html.match(/aria-label="Placeholder photo"/g)).toHaveLength(3);
+  expect(html).not.toContain("javascript:");
+  // No paragraph, not even a blank line. The arrows' icons hold <path>s, so match the tag exactly.
+  expect(html).not.toMatch(/<p[\s>]/);
+});
+
+it("keeps photos with text between them apart, numbering photos across the update", () => {
+  const photo = (id: string) => ({ type: "photo", attrs: { caption: "", publicId: `families/x/${id}`, url: `https://res.cloudinary.com/demo/${id}` } });
+  const html = render(
+    doc(
+      photo("a"),
+      photo("b"),
+      { type: "paragraph", content: [text("Between")] },
+      photo("c"),
+      { type: "paragraph", content: [text("And")] },
+      photo("d"),
+      photo("e"),
+    ),
+  );
+  const [before, middle, after, ...rest] = html.split(/<p>Between<\/p>|<p>And<\/p>/);
+  expect(rest).toEqual([]);
+  expect(before.match(/aria-roledescription="carousel"/g)).toHaveLength(1);
+  expect(middle).toMatch(/^<figure class="space-y-2 whitespace-normal">/);
+  expect(middle).not.toContain("carousel");
+  expect(after.match(/aria-roledescription="carousel"/g)).toHaveLength(1);
+  const at = [1, 2, 3, 4, 5].map((n) => html.indexOf(`alt="Photo ${n} of 5"`));
+  expect(at[0]).toBeGreaterThan(-1);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  expect(new Set(at).size).toBe(5);
+});
+
+it("draws a lone photo as before, with no blank line for empty paragraphs after it", () => {
   expect(
     render(
       doc(
-        { type: "photo", attrs: { caption: "At the <park>", placeholder: true } },
+        { type: "paragraph", content: [text("Text")] },
         { type: "photo", attrs: { caption: "", placeholder: true } },
+        { type: "paragraph" },
+        { type: "paragraph", content: [text("  ")] },
       ),
     ),
-  ).toBe(
-    `<figure class="space-y-2 whitespace-normal">${box}<figcaption class="text-sm text-muted-foreground">At the &lt;park&gt;</figcaption></figure>` +
-      `<figure class="space-y-2 whitespace-normal">${box}</figure>`,
-  );
+  ).toBe(`<p>Text</p><figure class="space-y-2 whitespace-normal">${placeholderBox}</figure>`);
 });
 
 it("ends the last paragraph with trailing, or puts it on its own line after a list", () => {
