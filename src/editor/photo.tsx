@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Button } from "../components/ui/button.js";
 import { Input } from "../components/ui/input.js";
 
-export const MAX_PHOTOS = 6;
 const MAX_CAPTION = 300;
 
 // The document, allowing photos only at the top level, never inside a list.

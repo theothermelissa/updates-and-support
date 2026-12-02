@@ -1,4 +1,4 @@
-import type { Block, Doc, HardBreak, ListItem, Mark, Paragraph, Photo, Text } from "../src/lib/doc.js";
+import { MAX_PHOTOS, type Block, type Doc, type HardBreak, type ListItem, type Mark, type Paragraph, type Photo, type Text } from "../src/lib/doc.js";
 import { allowedHref, linkify } from "../src/lib/links.js";
 import { isFamilyPhotoId } from "./cloudinary.js";
 import { RequestError } from "./errors.js";
@@ -10,7 +10,6 @@ const MAX_DEPTH = 10;
 const MAX_MARKS = 4;
 const MIN_START = 1;
 const MAX_START = 9_999;
-const MAX_PHOTOS = 6;
 const MAX_CAPTION = 300;
 
 // Attributes Tiptap writes on every link. They're accepted and dropped; only href is kept.
@@ -165,7 +164,7 @@ function topLevel(input: unknown, depth: number, walk: Walk): Block | Photo {
   return isObj(input) && input.type === "photo" ? photo(input, depth, walk) : block(input, depth, walk);
 }
 
-// Photos come only from "Add photo": a placeholder on a test site, or a public id this server issued.
+// Photos come only from "Add photos": a placeholder on a test site, or a public id this server issued.
 function photo(input: unknown, depth: number, walk: Walk): Photo {
   const n = node(input, depth, walk, ["attrs"]);
   if (!isObj(n.attrs)) throw unsupported();

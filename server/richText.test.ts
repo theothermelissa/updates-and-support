@@ -248,9 +248,9 @@ describe("photos", () => {
     refusesWith(doc(photo({ placeholder: true })));
   });
 
-  it("refuses a seventh photo", () => {
-    expect(() => validDoc(doc(...Array.from({ length: 6 }, () => grey())), on)).not.toThrow();
-    refusesWith(doc(...Array.from({ length: 7 }, () => grey())));
+  it("refuses an eleventh photo", () => {
+    expect(() => validDoc(doc(...Array.from({ length: 10 }, () => grey())), on)).not.toThrow();
+    refusesWith(doc(...Array.from({ length: 11 }, () => grey())));
   });
 
   it("refuses photos in a list, and anything but a placeholder so far", () => {
@@ -316,11 +316,11 @@ describe("photos", () => {
     expect(() => validDoc(doc(grey()), real, check)).toThrow(/turned off/);
     expect(() =>
       validDoc(
-        doc(...Array.from({ length: 7 }, (_, i) => photo({ caption: "", publicId: `families/${familyId}/${String(i).padEnd(22, "b")}` }))),
+        doc(...Array.from({ length: 11 }, (_, i) => photo({ caption: "", publicId: `families/${familyId}/${String(i).padEnd(22, "b")}` }))),
         real,
         check,
       ),
-    ).toThrow(/at most 6/);
+    ).toThrow(/at most 10/);
   });
 
   it("writes photos into the plain text and counts them", () => {

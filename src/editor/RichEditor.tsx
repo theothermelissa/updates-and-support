@@ -4,12 +4,13 @@ import { Placeholder } from "@tiptap/extensions";
 import { BoldIcon, ImagePlusIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, StrikethroughIcon, TextQuoteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MAX_PHOTOS } from "../lib/doc.js";
 import { allowedHref } from "../lib/links.js";
 import { DOC_CLASSES } from "../richText.js";
 import { readPhotoDate } from "../photoDate.js";
 import { preparePhoto, uploadPhoto } from "../photos.js";
 import { cleanDoc, extensions } from "./extensions.js";
-import { MAX_PHOTOS, setPhotoAttrs } from "./photo.js";
+import { setPhotoAttrs } from "./photo.js";
 import { toggleQuote } from "./quote.js";
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
