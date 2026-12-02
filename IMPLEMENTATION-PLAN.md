@@ -103,3 +103,12 @@ A subagent that wrote neither part runs it in its own worktree after both parts 
 - Dragging photos.
 - Zooming, or a full-screen view of a photo.
 - Keeping upload progress out of the document entirely. With A2's `addToHistory: false`, Ctrl+Z no longer undoes an upload finishing. Undoing a caption typed while its photo was still uploading can still put that card back to "Uploading…"; removing it and adding it again fixes it.
+
+## Discoveries
+
+- The browser check passed: 74 checks in headless Chromium on a phone (360×740 with touch) and a desktop (1280×800), covering the feed, the signed-out page, the live feed's refresh (switching the tab away and back, and the 30-second check), and the editor as a family member.
+- The carousel keeps the height of its tallest caption so nothing below it moves, which leaves a blank gap above the dots on slides with much shorter captions. At 360 px, one 300-character caption leaves about 120 px of blank space between a one-line caption and the dots.
+- On desktop, a one-device-pixel sliver of the next slide's caption can show at the carousel's right edge when the frame sits at a fractional x (728.5 px in the feed). It disappears with the captions hidden. Cosmetic.
+- In Chromium the scroll area is itself a Tab stop, with no label, between the text above and the Next arrow: Chromium makes a scroller keyboard-focusable when nothing inside it is. With it focused, ← and → move one photo and the counter follows.
+- `Input.synthesizeScrollGesture` with `gestureSourceType: "touch"` scrolls nothing in this headless Chromium. Raw CDP `Input.dispatchTouchEvent` works: touchStart, about 12 touchMoves 16 ms apart, then touchEnd, in a context with `hasTouch` and `isMobile`.
+- A Playwright `fullPage: true` screenshot switches the page to desktop pointer media (`hover: hover`, `pointer: fine`) for good, so the arrows then appear on the "phone". On a phone, take viewport screenshots only, or measure before any full-page one.
