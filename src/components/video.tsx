@@ -2,21 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { PlayIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { BlurredBackdrop } from "@/components/blurredBackdrop";
 import { VideoRecorder } from "@/components/recorder";
 import { PALETTE, type NoteColor } from "../notes.js";
 import { checkVideo } from "../videos.js";
-
-// A blurred, enlarged copy of a video's still that fills its box behind the video, so a
-// video of another shape has no empty bars. Enlarged so the blur's soft edges fall outside
-// the box. A video source shows its frame at the given time, for a video not yet uploaded.
-function BlurredBackdrop({ src, video }: { src: string; video?: boolean }) {
-  const className = "pointer-events-none absolute inset-0 size-full scale-125 object-cover blur-[26px] brightness-90";
-  return video ? (
-    <video src={src} muted playsInline preload="auto" aria-hidden className={className} />
-  ) : (
-    <img src={src} alt="" aria-hidden className={className} />
-  );
-}
 
 export type Playable = { src: string; poster: string } | { unavailable: true };
 

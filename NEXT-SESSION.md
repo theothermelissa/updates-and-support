@@ -52,14 +52,18 @@ Decided with Melissa for her own family's site; each becomes its own spec, plan,
 
 - **2026-12-01** — Add members to a new group from the post form.
   A group created from Post settings starts empty, so only family members can see an update shared with it until an admin adds supporters on the People page; a note says so. An inline member picker would let an admin finish in one place. Cut for speed when creating a group from the post form shipped.
+- **2026-12-02** — Let a family member reorder photos, and see them compactly in the editor.
+  Cut for speed when choosing several photos at once and carousels shipped: photos keep the order the picker gave them (to move one, remove it and add it again), and the editor shows each as a full-size card, so ten photos make a long form on a phone. A thumbnail strip with drag-to-reorder would fix both.
 - **2026-11-26** — Page through public updates, and let an admin preview the signed-out page.
   The signed-out page shows only the latest 20 public updates with no "more," and it loads once without refreshing. Admins check how it looks by opening a private window. Cut for speed when public updates shipped; add whichever real use shows to be missing.
 - **2026-11-26** — Let a family member set one photo's taken date by hand.
   Photos posted before taken dates were kept have none, and "Use the date from my photos" skips them. Cut for speed when taken dates were stored; add it if editing old updates shows the need.
 - **2026-11-26** — Handle large HEIC photos in desktop browsers other than Safari.
   Photos are shrunk on the device, but Chrome and Firefox on a computer can't decode HEIC, so one over 10 MB is refused ("too large for this browser"). Fixing it needs a server-side conversion or a paid Cloudinary plan. Also cut: an upload progress bar for photos. Add whichever real use shows to be missing.
-- **2026-11-25** — Check whether adding a second photo replaces the first.
-  In a headless Chromium test on the unmodified editor, each "Add photo" replaced the previous photo until the cursor was moved below it (click in the text, Ctrl+End, Enter). A photo is inserted selected, so the next insert may overwrite it. Not confirmed in a real browser; if it's real, it blocks multi-photo updates.
+- **2026-12-02** — Let readers open a photo full screen and zoom in.
+  Cut for speed with carousels: details in a photo, or text in a screenshot, can be hard to read at the feed's width on a phone.
+- **2026-12-02** — Fix two small editor edges found while adding several photos at once.
+  Undoing a caption typed while its photo was still uploading can put that card back to "Uploading…" until it's removed and added again. Adding a photo at the start or end of a list item that isn't the last splits the list and leaves an empty bullet.
 - **2026-11-25** — Read dates from photos already on an update when editing it.
   "Use the date from my photos" only knows photos added in the current editing session, since an existing photo's details were removed when it was stored. Cut for speed; the Posted field can always be set by hand.
 - **2026-11-23** — Help group members get signed in by email.

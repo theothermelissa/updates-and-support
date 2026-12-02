@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
+import { PhotoCarousel, type CarouselPhoto } from "./components/carousel.js";
 import { allowedHref } from "./lib/links.js";
 
 // Shared by the renderer and the editor, so an update looks the same while it's written.
@@ -14,18 +15,19 @@ type Obj = Record<string, unknown>;
 // Draws an update's document with React elements only: text is always a text child, never
 // HTML. Anything unexpected is skipped rather than thrown, so one bad update can't break
 // the feed, and a link the server should have refused is drawn as plain text.
-// trailing, such as a request's count, ends the last paragraph, or follows a final list or
-// quote in a paragraph of its own. Empty paragraphs at the end, which the editor leaves after
-// a list, are dropped first so it doesn't land on a blank line.
+// trailing, such as a request's count, ends the last paragraph, or follows a final list,
+// quote, or photo in a paragraph of its own. Empty paragraphs at the end, which the editor
+// leaves after a list, are dropped first so it doesn't land on a blank line.
 export function RichText({ doc, className, trailing }: { doc: unknown; className?: string; trailing?: ReactNode }) {
   let content: ReactNode;
   let last: unknown;
   try {
     let blocks: unknown[] = isObj(doc) && Array.isArray(doc.content) ? doc.content : [];
     if (trailing !== undefined) blocks = blocks.slice(0, blocks.findLastIndex((b) => !isEmptyParagraph(b)) + 1);
-    const total = blocks.filter((c) => isObj(c) && c.type === "photo").length;
-    content = children({ content: blocks }, 0, { n: 0, total }, trailing);
-    last = blocks.at(-1);
+    const total = blocks.filter(isPhoto).length;
+    const drawn = topLevel(blocks, { n: 0, total }, trailing);
+    content = drawn.content;
+    last = drawn.last;
   } catch {
     content = null;
   }
@@ -45,13 +47,48 @@ function isEmptyParagraph(block: unknown): boolean {
   return isObj(block) && block.type === "paragraph" && !(Array.isArray(block.content) && block.content.length > 0);
 }
 
-// trailing is passed only for the document's own children, and lands in the last one.
-function children(parent: Obj, depth: number, photos: Photos, trailing?: ReactNode): ReactNode {
+// A paragraph with no text but spaces and line breaks, which draws as an empty line.
+function isBlankParagraph(block: unknown): boolean {
+  if (!isObj(block) || block.type !== "paragraph") return false;
+  const content: unknown[] = Array.isArray(block.content) ? block.content : [];
+  return content.every((c) => isObj(c) && (c.type === "hardBreak" || (c.type === "text" && typeof c.text === "string" && !c.text.trim())));
+}
+
+function isPhoto(block: unknown): block is Obj {
+  return isObj(block) && block.type === "photo";
+}
+
+// The document's own blocks. Only here, photos in a row draw together: a run starts at a photo
+// and continues through photos and blank paragraphs, which aren't drawn, so neither is the empty
+// line the editor leaves under photos. A run of two or more photos is one carousel; a lone photo
+// is a figure. last is the first block of whatever was drawn last, so a document that ends in
+// photos and blank lines ends in a photo, and trailing gets a line of its own.
+function topLevel(blocks: unknown[], photos: Photos, trailing: ReactNode): { content: ReactNode[]; last: unknown } {
+  const content: ReactNode[] = [];
+  let last: unknown;
+  for (let i = 0; i < blocks.length; ) {
+    const block = blocks[i];
+    last = block;
+    if (!isPhoto(block)) {
+      content.push(isObj(block) ? node(block, i, 1, photos, i === blocks.length - 1 ? trailing : undefined) : null);
+      i++;
+      continue;
+    }
+    const run = [block];
+    let end = i + 1;
+    for (; end < blocks.length && (isPhoto(blocks[end]) || isBlankParagraph(blocks[end])); end++) {
+      const next = blocks[end];
+      if (isPhoto(next)) run.push(next);
+    }
+    content.push(run.length > 1 ? <PhotoCarousel key={i} photos={run.map((p) => photoParts(p, photos))} /> : node(block, i, 1, photos));
+    i = end;
+  }
+  return { content, last };
+}
+
+function children(parent: Obj, depth: number, photos: Photos): ReactNode {
   if (!Array.isArray(parent.content) || depth > MAX_DEPTH) return null;
-  const lastIndex = parent.content.length - 1;
-  return parent.content.map((child, i) =>
-    isObj(child) ? node(child, i, depth + 1, photos, i === lastIndex ? trailing : undefined) : null,
-  );
+  return parent.content.map((child, i) => (isObj(child) ? node(child, i, depth + 1, photos) : null));
 }
 
 function node(n: Obj, key: number, depth: number, photos: Photos, trailing?: ReactNode): ReactNode {
@@ -83,13 +120,11 @@ function node(n: Obj, key: number, depth: number, photos: Photos, trailing?: Rea
     case "hardBreak":
       return <br key={key} />;
     case "photo": {
-      const caption = isObj(n.attrs) && typeof n.attrs.caption === "string" ? n.attrs.caption : "";
-      const url = httpsUrl(isObj(n.attrs) ? n.attrs.url : undefined);
-      const index = ++photos.n;
+      const { url, caption, alt } = photoParts(n, photos);
       return (
         <figure key={key} className="space-y-2 whitespace-normal">
           {url ? (
-            <FeedPhoto url={url} alt={`Photo ${index} of ${photos.total}`} />
+            <FeedPhoto url={url} alt={alt} />
           ) : (
             <div className="aspect-[4/3] w-full rounded-lg bg-muted" role="img" aria-label="Placeholder photo" />
           )}
@@ -102,6 +137,17 @@ function node(n: Obj, key: number, depth: number, photos: Photos, trailing?: Rea
     default:
       return null;
   }
+}
+
+// A photo's url, only when it's https (anything else draws as a placeholder), its caption, and
+// its alt text, which numbers it among all the update's photos, placeholders included.
+function photoParts(n: Obj, photos: Photos): CarouselPhoto {
+  const attrs: Obj = isObj(n.attrs) ? n.attrs : {};
+  return {
+    url: httpsUrl(attrs.url),
+    caption: typeof attrs.caption === "string" ? attrs.caption : "",
+    alt: `Photo ${++photos.n} of ${photos.total}`,
+  };
 }
 
 // Grey until the image has loaded, then the photo at the full width of the feed.

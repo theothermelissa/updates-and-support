@@ -4,12 +4,13 @@ import { Placeholder } from "@tiptap/extensions";
 import { BoldIcon, ImagePlusIcon, ItalicIcon, LinkIcon, ListIcon, ListOrderedIcon, StrikethroughIcon, TextQuoteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MAX_PHOTOS } from "../lib/doc.js";
 import { allowedHref } from "../lib/links.js";
 import { DOC_CLASSES } from "../richText.js";
 import { readPhotoDate } from "../photoDate.js";
 import { preparePhoto, uploadPhoto } from "../photos.js";
 import { cleanDoc, extensions } from "./extensions.js";
-import { MAX_PHOTOS, setPhotoAttrs } from "./photo.js";
+import { hasPhoto, insertPhotos, photosToAdd, removePhoto, setPhotoAttrs } from "./photo.js";
 import { toggleQuote } from "./quote.js";
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -17,7 +18,7 @@ const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
 
 // The update editor and its toolbar. Loaded only when a family member writes or edits, so
 // supporters never download it. onChange gets the document to send, or null while it's empty.
-// photos: what "Add photo" does. "real" uploads the file; "placeholder" draws a grey box;
+// photos: what "Add photos" does. "real" uploads the files; "placeholder" draws grey boxes;
 // "off" hides the button. Saving waits until every real photo has finished uploading.
 export default function RichEditor(props: {
   initial?: unknown;
@@ -100,29 +101,57 @@ function Toolbar({
     }),
   });
   const picker = useRef<HTMLInputElement>(null);
-  const [photoError, setPhotoError] = useState("");
+  const [photoErrors, setPhotoErrors] = useState<string[]>([]);
+  // The end of the queue of photos waiting to be prepared. They're prepared one at a time, even
+  // when chosen in separate batches, because shrinking several large photos at once can crash a
+  // phone's tab. Its steps never reject: preparePhoto and readPhotoDate return their failures
+  // rather than throwing, and the upload, which isn't awaited, catches its own.
+  const preparing = useRef<Promise<void>>(Promise.resolve());
 
-  // A placeholder uploads nothing: the chosen file is only the cue to add a grey box.
-  // A real photo uploads immediately and the card shows the local preview until it's done.
-  async function addPhoto(file: File) {
+  function showPhotoError(message: string) {
+    setPhotoErrors((shown) => (shown.includes(message) ? shown : [...shown, message]));
+  }
+
+  // Adds the chosen photos that fit, in the order chosen. A placeholder uploads nothing: each
+  // file is only the cue to add a grey box. Real photos get their cards at once, grey with
+  // "Uploading…", and are then prepared in turn.
+  function addPhotos(files: File[]) {
+    const { count, message } = photosToAdd(files.length, photoCount(editor));
+    setPhotoErrors(message ? [message] : []);
+    const chosen = files.slice(0, count).map((file) => ({ file, clientId: crypto.randomUUID() }));
     if (photos !== "real") {
-      editor.chain().focus().insertContent({ type: "photo", attrs: { caption: "", placeholder: true } }).run();
+      insertPhotos(editor, chosen.map(({ clientId }) => ({ caption: "", placeholder: true, clientId })));
       return;
     }
+    insertPhotos(editor, chosen.map(({ clientId }) => ({ caption: "", clientId, uploading: true })));
+    for (const { file, clientId } of chosen) {
+      preparing.current = preparing.current.then(() => preparePhotoCard(file, clientId));
+    }
+  }
+
+  // A photo's turn: shrink it, show it on its card, read its date from the original, and start
+  // its upload without waiting for it. It stops once its card is removed or the editor closes.
+  async function preparePhotoCard(file: File, clientId: string) {
+    if (!hasPhoto(editor, clientId)) return;
     const prepared = await preparePhoto(file);
+    if (!hasPhoto(editor, clientId)) return;
     if ("error" in prepared) {
-      setPhotoError(prepared.error);
+      removePhoto(editor, clientId);
+      showPhotoError(prepared.error);
       return;
     }
-    setPhotoError("");
-    const clientId = crypto.randomUUID();
-    const preview = URL.createObjectURL(file);
-    editor.chain().focus().insertContent({ type: "photo", attrs: { caption: "", clientId, preview, uploading: true } }).run();
-    // Read from the file as chosen, while it uploads; Cloudinary keeps none of its details.
-    const taken = readPhotoDate(file);
+    // The prepared photo, not the original, so ten previews stay light: it's usually shrunk to
+    // at most 1600 pixels wide.
+    setPhotoAttrs(editor, clientId, { preview: URL.createObjectURL(prepared.photo) });
+    // Read from the file as chosen; Cloudinary keeps none of its details.
+    const taken = await readPhotoDate(file);
+    if (hasPhoto(editor, clientId)) void uploadPhotoCard(prepared.photo, clientId, taken);
+  }
+
+  async function uploadPhotoCard(photo: Blob, clientId: string, taken: Date | null) {
     try {
-      const publicId = await uploadPhoto(slug, prepared.photo);
-      onPhotoDate?.(publicId, await taken);
+      const publicId = await uploadPhoto(slug, photo);
+      onPhotoDate?.(publicId, taken);
       setPhotoAttrs(editor, clientId, { publicId, uploading: false, error: null });
     } catch (err) {
       setPhotoAttrs(editor, clientId, {
@@ -216,27 +245,27 @@ function Toolbar({
               onClick={() => picker.current?.click()}
             >
               <ImagePlusIcon />
-              {active.photos >= MAX_PHOTOS ? `${MAX_PHOTOS} photos is the most` : "Add photo"}
+              {active.photos >= MAX_PHOTOS ? `${MAX_PHOTOS} photos is the most` : "Add photos"}
             </Button>
             <input
               ref={picker}
               type="file"
               accept="image/*,.heic,.heif"
+              multiple
               hidden
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void addPhoto(file);
+                addPhotos(Array.from(e.target.files ?? []));
                 e.target.value = "";
               }}
             />
           </>
         )}
       </div>
-      {photoError && (
-        <p className="text-sm text-destructive" role="alert">
-          {photoError}
+      {photoErrors.map((message) => (
+        <p key={message} className="text-sm text-destructive" role="alert">
+          {message}
         </p>
-      )}
+      ))}
       {link !== null && (
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">

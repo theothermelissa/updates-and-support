@@ -16,3 +16,6 @@ export type Photo =
   | { type: "photo"; attrs: { caption: string; placeholder: true; url?: string | null } }
   | { type: "photo"; attrs: { caption: string; publicId: string; url?: string | null } };
 export type Doc = { type: "doc"; content: (Block | Photo)[] };
+
+// The most photos an update can have. The server refuses more, and the editor adds no more.
+export const MAX_PHOTOS = 10;

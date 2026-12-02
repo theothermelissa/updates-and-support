@@ -126,7 +126,7 @@ describe("attaching real photos", () => {
     expect(theirs).not.toContain(kept);
   });
 
-  it("refuses another family's id, a tampered id, a duplicate, a seventh, and a new id while photos are off", async () => {
+  it("refuses another family's id, a tampered id, a duplicate, an eleventh, and a new id while photos are off", async () => {
     const { family, okafor, ana } = await setUp();
     const { settings } = recorder();
     const good = idFor(family.id, 1);
@@ -147,7 +147,7 @@ describe("attaching real photos", () => {
       createUpdate(
         db,
         ana,
-        { content: album(...Array.from({ length: 7 }, (_, i) => shot(idFor(family.id, i + 1)))) },
+        { content: album(...Array.from({ length: 11 }, (_, i) => shot(idFor(family.id, i + 1)))) },
         undefined,
         settings,
       ),
