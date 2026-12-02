@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/react";
 import { afterEach, expect, it } from "vitest";
 import { validDoc } from "../../server/richText.js";
 import { cleanDoc, extensions } from "./extensions.js";
+import { insertPhotos, photosToAdd } from "./photo.js";
 import { toggleQuote } from "./quote.js";
 
 let editor: Editor | undefined;
@@ -16,6 +17,22 @@ function paste(html: string) {
   editor = new Editor({ extensions, element: document.createElement("div") });
   editor.view.pasteHTML(html, pasteEvent());
   return cleanDoc(editor.getJSON());
+}
+
+// A placeholder card named by its caption.
+const card = (name: string) => ({ caption: name, placeholder: true, clientId: name });
+
+// The top level of the document in brief: a photo as its caption in brackets, any other block as
+// its text, and the cursor as "|" where it sits in a top-level paragraph.
+function outline(editor: Editor): string[] {
+  const { $from, empty } = editor.state.selection;
+  const lines: string[] = [];
+  editor.state.doc.forEach((node, _pos, index) => {
+    const text = node.type.name === "photo" ? `[${node.attrs.caption}]` : node.textContent;
+    const cursor = empty && $from.depth === 1 && $from.index(0) === index ? $from.parentOffset : -1;
+    lines.push(cursor < 0 ? text : `${text.slice(0, cursor)}|${text.slice(cursor)}`);
+  });
+  return lines;
 }
 
 it("keeps only allowed formatting from pasted HTML, and the server accepts the result", () => {
@@ -88,11 +105,47 @@ it("never creates a photo from pasted HTML", () => {
 it("adds photos only at the top level, in a form the server accepts with placeholders on", () => {
   editor = new Editor({ extensions, element: document.createElement("div"), content: "<ul><li><p>Item</p></li></ul>" });
   editor.commands.setTextSelection(3);
-  editor.chain().insertContent({ type: "photo", attrs: { caption: "", placeholder: true } }).run();
+  insertPhotos(editor, [{ caption: "", placeholder: true, clientId: "a" }]);
   const json = editor.getJSON();
   expect(json.content?.map((n) => n.type)).toContain("photo");
   expect(JSON.stringify(json.content?.find((n) => n.type === "bulletList"))).not.toContain("photo");
   expect(() => validDoc(cleanDoc(json), { placeholders: true })).not.toThrow();
+});
+
+it("adds each new photo after the photos already there, never replacing one", () => {
+  editor = new Editor({ extensions, element: document.createElement("div") });
+  insertPhotos(editor, [card("A")]);
+  insertPhotos(editor, [card("B")]);
+  expect(outline(editor)).toEqual(["[A]", "[B]", "|"]);
+
+  // Clicking a card's photo selects it.
+  editor.commands.setNodeSelection(0);
+  insertPhotos(editor, [card("C")]);
+  expect(outline(editor)).toEqual(["[A]", "[C]", "|", "[B]", ""]);
+
+  editor.commands.setContent("<p>Hello world</p>");
+  editor.commands.setTextSelection({ from: 1, to: 6 });
+  insertPhotos(editor, [card("D")]);
+  expect(outline(editor)).toEqual(["Hello", "[D]", "|", " world"]);
+});
+
+it("adds several photos together in order, with the cursor in an empty paragraph below them", () => {
+  editor = new Editor({ extensions, element: document.createElement("div"), content: "<p>Before</p><p>After</p>" });
+  editor.commands.setTextSelection(7);
+  insertPhotos(editor, [card("A"), card("B"), card("C")]);
+  expect(outline(editor)).toEqual(["Before", "[A]", "[B]", "[C]", "|", "After"]);
+
+  insertPhotos(editor, [card("D")]);
+  expect(outline(editor)).toEqual(["Before", "[A]", "[B]", "[C]", "[D]", "|", "After"]);
+  editor.commands.insertContent("Typed");
+  expect(outline(editor)).toEqual(["Before", "[A]", "[B]", "[C]", "[D]", "Typed|", "After"]);
+});
+
+it("adds only the chosen photos that fit under 10, and says how many weren't", () => {
+  expect(photosToAdd(3, 8)).toEqual({ count: 2, message: "An update can have up to 10 photos, so the last one you chose wasn't added." });
+  expect(photosToAdd(4, 8)).toEqual({ count: 2, message: "An update can have up to 10 photos, so the last 2 you chose weren't added." });
+  expect(photosToAdd(10, 0)).toEqual({ count: 10, message: null });
+  expect(photosToAdd(1, 9)).toEqual({ count: 1, message: null });
 });
 
 it("sends a link the server would refuse as plain text", () => {
